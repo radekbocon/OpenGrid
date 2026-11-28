@@ -197,7 +197,8 @@ public sealed class LedPresetService : ILedPresetService
             .Select(static segment => new RpmLedSegment(
                 (segment.Leds ?? []).Select(static led => Color.Parse(led)),
                 segment.ThresholdPercent,
-                segment.Flicker))
+                segment.Flicker,
+                segment.FlickerMs))
             .ToList();
 
     private static LedPresetDto ToDto(LedPreset preset)
@@ -220,6 +221,7 @@ public sealed class LedPresetService : ILedPresetService
                             {
                                 ThresholdPercent = segment.ThresholdPercent,
                                 Flicker = segment.Flicker,
+                                FlickerMs = segment.FlickerMs,
                                 Leds = segment.Leds.Select(static led => led.ToString()).ToList(),
                             })
                             .ToList(),
@@ -292,6 +294,10 @@ public sealed class LedPresetService : ILedPresetService
     {
         public int ThresholdPercent { get; init; }
         public bool Flicker { get; init; }
+
+        // Presets saved before this setting existed keep the original timing.
+        public int FlickerMs { get; init; } = RpmLedSegment.DefaultFlickerMs;
+
         public List<string>? Leds { get; init; }
     }
 }

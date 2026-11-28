@@ -6,10 +6,17 @@ public sealed class RpmLedSegment
 {
     public static readonly Color OffLed = new(255, 0, 0, 0);
 
+    public const int DefaultFlickerMs = 200;
+    public const int MinFlickerMs = 10;
+    public const int MaxFlickerMs = 5000;
+
     public int ThresholdPercent { get; set; } = 100;
 
-    /// <summary>Blink this whole frame on/off while it is active.</summary>
+    /// <summary>Flash this whole segment on/off while it is active.</summary>
     public bool Flicker { get; set; }
+
+    /// <summary>Duration of one on or off phase of the flash, in milliseconds.</summary>
+    public int FlickerMs { get; set; } = DefaultFlickerMs;
 
     public List<Color> Leds { get; set; } = [];
 
@@ -17,11 +24,16 @@ public sealed class RpmLedSegment
     {
     }
 
-    public RpmLedSegment(IEnumerable<Color> leds, int thresholdPercent, bool flicker = false)
+    public RpmLedSegment(
+        IEnumerable<Color> leds,
+        int thresholdPercent,
+        bool flicker = false,
+        int flickerMs = DefaultFlickerMs)
     {
         Leds = leds.ToList();
         ThresholdPercent = thresholdPercent;
         Flicker = flicker;
+        FlickerMs = flickerMs;
     }
 
     private static bool IsOff(Color value)
@@ -30,7 +42,7 @@ public sealed class RpmLedSegment
     }
 
     /// <summary>
-    /// Orders frames by threshold and resizes every frame to the configured
+    /// Orders segments by threshold and resizes every segment to the configured
     /// number of physical LEDs.
     /// </summary>
     public static List<RpmLedSegment> Normalize(IEnumerable<RpmLedSegment>? segments,
@@ -49,6 +61,7 @@ public sealed class RpmLedSegment
                 {
                     ThresholdPercent = Math.Clamp(segment.ThresholdPercent, 1, 100),
                     Flicker = segment.Flicker,
+                    FlickerMs = Math.Clamp(segment.FlickerMs, MinFlickerMs, MaxFlickerMs),
                     Leds = Enumerable.Range(0, totalLedCount)
                         .Select(i => i < segment.Leds.Count ? segment.Leds[i] : OffLed)
                         .ToList(),
@@ -59,7 +72,7 @@ public sealed class RpmLedSegment
     }
 
     /// <summary>
-    /// Converts one frame into the RGB triplets expected by the wheel's live
+    /// Converts one segment into the RGB triplets expected by the wheel's live
     /// colour chunks. Off LEDs are sent as black.
     /// </summary>
     public static byte[] BuildColors(IEnumerable<Color> leds, int count)
@@ -81,7 +94,7 @@ public sealed class RpmLedSegment
 
     /// <summary>
     /// Default three-segment shift light: green, then amber, then red, followed
-    /// by an all-red blinking redline frame. The outer segments are the same
+    /// by an all-red flashing redline segment. The outer segments are the same
     /// size and the amber segment takes the remaining LEDs, so 10 LEDs split
     /// 3 / 4 / 3.
     /// </summary>
@@ -94,26 +107,26 @@ public sealed class RpmLedSegment
 
         return
         [
-            new RpmLedSegment(Frame(total, (outerCount, LedColorPalette.Green)), 80),
-            new RpmLedSegment(Frame(total, (outerCount, LedColorPalette.Green), (amberCount, LedColorPalette.Amber)), 90),
-            new RpmLedSegment(Frame(total, (outerCount, LedColorPalette.Green), (amberCount, LedColorPalette.Amber), (outerCount, LedColorPalette.Red)), 95),
+            new RpmLedSegment(Segment(total, (outerCount, LedColorPalette.Green)), 80),
+            new RpmLedSegment(Segment(total, (outerCount, LedColorPalette.Green), (amberCount, LedColorPalette.Amber)), 90),
+            new RpmLedSegment(Segment(total, (outerCount, LedColorPalette.Green), (amberCount, LedColorPalette.Amber), (outerCount, LedColorPalette.Red)), 95),
             new RpmLedSegment(Enumerable.Repeat(LedColorPalette.Red, total), 100, true),
         ];
     }
 
-    private static List<Color> Frame(int total, params (int Count, Color Color)[] parts)
+    private static List<Color> Segment(int total, params (int Count, Color Color)[] parts)
     {
-        var frame = Enumerable.Repeat(OffLed, total).ToList();
+        var segment = Enumerable.Repeat(OffLed, total).ToList();
         var offset = 0;
 
         foreach (var (count, color) in parts)
         {
             for (var i = 0; i < count && offset < total; i++)
             {
-                frame[offset++] = color;
+                segment[offset++] = color;
             }
         }
 
-        return frame;
+        return segment;
     }
 }

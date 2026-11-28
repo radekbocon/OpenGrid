@@ -32,6 +32,7 @@ public class LedEffectSettings
                 {
                     ThresholdPercent = segment.ThresholdPercent,
                     Flicker = segment.Flicker,
+                    FlickerMs = segment.FlickerMs,
                     Leds = segment.Leds
                         .Select(static led => new Color(led.A, led.R, led.G, led.B))
                         .ToList(),

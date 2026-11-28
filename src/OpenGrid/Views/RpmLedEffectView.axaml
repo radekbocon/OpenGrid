@@ -7,113 +7,131 @@
     x:DataType="vm:RpmLedEffectViewModel">
 
     <StackPanel Spacing="10">
-        <TextBlock
-            Classes="Caption"
-            Opacity="0.6"
-            Text="Each frame defines the exact colour of every LED at a given percentage of the car's redline. The last frame whose threshold has been reached wins. Set an LED to black to turn it off. Flicker blinks the whole frame. Frames are resized to the device's LED count."
-            TextWrapping="Wrap" />
-
-        <Grid ColumnDefinitions="36,*,60,60,72" ColumnSpacing="8">
+        <!--  Segments  -->
+        <Grid ColumnDefinitions="110,*,Auto" ColumnSpacing="12">
             <TextBlock
                 Grid.Column="0"
-                Classes="Caption"
+                VerticalAlignment="Center"
+                Classes="Body2"
                 Opacity="0.6"
-                Text="Frame" />
+                Text="Segments" />
             <TextBlock
                 Grid.Column="1"
-                Classes="Caption"
-                Opacity="0.6"
-                Text="LED pattern" />
-            <TextBlock
+                VerticalAlignment="Center"
+                Classes="Body2"
+                Opacity="0.5"
+                Text="Set the colour of every LED at each redline percentage. The last segment reached wins. Black turns an LED off; Flash blinks the whole segment. Segments are resized to the device's LED count."
+                TextWrapping="Wrap" />
+            <Button
                 Grid.Column="2"
-                Classes="Caption"
-                Opacity="0.6"
-                Text="% redline" />
-            <TextBlock
-                Grid.Column="3"
-                Classes="Caption"
-                Opacity="0.6"
-                Text="Flicker" />
-            <TextBlock
-                Grid.Column="4"
-                Classes="Caption"
-                Opacity="0.6"
-                Text="Action" />
+                Padding="12,4"
+                VerticalAlignment="Center"
+                Command="{Binding AddSegmentCommand}"
+                Content="Add segment"
+                Theme="{StaticResource MaterialOutlineButton}" />
         </Grid>
 
         <ItemsControl ItemsSource="{Binding Segments}">
             <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:RpmLedSegmentViewModel">
-                    <Grid ColumnDefinitions="36,*,60,60,72" ColumnSpacing="8">
-                        <TextBlock
-                            Grid.Column="0"
-                            VerticalAlignment="Center"
-                            Classes="Body2"
-                            Text="{Binding Index, StringFormat='{}{0}.'}" />
+                    <Border
+                        Margin="0,2"
+                        Padding="8"
+                        Background="{DynamicResource MaterialTextFieldBoxBackgroundBrush}"
+                        CornerRadius="4">
+                        <Grid RowDefinitions="Auto,Auto" RowSpacing="8">
+                            <ItemsControl Grid.Row="1" ItemsSource="{Binding Leds}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" Spacing="2" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:RpmLedCellViewModel">
+                                        <ColorPicker
+                                            Width="24"
+                                            Height="24"
+                                            MinWidth="24"
+                                            Margin="0"
+                                            HorizontalAlignment="Center"
+                                            CornerRadius="4"
+                                            IsAlphaEnabled="False"
+                                            ToolTip.Tip="Black turns this LED off"
+                                            Color="{Binding Color, Mode=TwoWay}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
 
-                        <ItemsControl Grid.Column="1" ItemsSource="{Binding Leds}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <StackPanel Orientation="Horizontal" Spacing="2" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:RpmLedCellViewModel">
-                                    <ColorPicker
+                            <Grid
+                                Grid.Row="0"
+                                ColumnDefinitions="Auto,*,Auto"
+                                ColumnSpacing="12">
+                                <TextBlock
+                                    Grid.Column="0"
+                                    VerticalAlignment="Center"
+                                    Classes="Body2"
+                                    Opacity="0.6"
+                                    Text="{Binding Index, StringFormat='{}{0}.'}" />
+
+                                <StackPanel
+                                    Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    Orientation="Horizontal"
+                                    Spacing="12">
+                                    <TextBlock
+                                        VerticalAlignment="Center"
+                                        Classes="Body2"
+                                        Opacity="0.6"
+                                        Text="% redline" />
+                                    <TextBox
+                                        Width="56"
+                                        VerticalAlignment="Center"
+                                        Text="{Binding ThresholdPercentText, UpdateSourceTrigger=PropertyChanged}" />
+                                    <CheckBox
+                                        VerticalAlignment="Center"
+                                        Content="Flash"
+                                        IsChecked="{Binding Flicker}" />
+                                    <TextBlock
+                                        VerticalAlignment="Center"
+                                        Classes="Body2"
+                                        Opacity="0.6"
+                                        Text="Flash time (ms)" />
+                                    <TextBox
+                                        Width="72"
+                                        VerticalAlignment="Center"
+                                        Text="{Binding FlickerTimeText, UpdateSourceTrigger=PropertyChanged}"
+                                        ToolTip.Tip="Whole number between 10 and 5000 ms" />
+                                </StackPanel>
+
+                                <StackPanel
+                                    Grid.Column="2"
+                                    VerticalAlignment="Center"
+                                    Orientation="Horizontal"
+                                    Spacing="4">
+                                    <Button
                                         Width="24"
                                         Height="24"
-                                        MinWidth="24"
-                                        Margin="0"
-                                        HorizontalAlignment="Center"
-                                        CornerRadius="4"
-                                        IsAlphaEnabled="False"
-                                        ToolTip.Tip="Black turns this LED off"
-                                        Color="{Binding Color, Mode=TwoWay}" />
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-
-                        <TextBox
-                            Grid.Column="2"
-                            VerticalAlignment="Center"
-                            Text="{Binding ThresholdPercentText, UpdateSourceTrigger=PropertyChanged}" />
-                        <CheckBox
-                            Grid.Column="3"
-                            VerticalAlignment="Center"
-                            IsChecked="{Binding Flicker}" />
-                        <StackPanel
-                            Grid.Column="4"
-                            VerticalAlignment="Center"
-                            Orientation="Horizontal"
-                            Spacing="4">
-                            <Button
-                                Width="24"
-                                Height="24"
-                                Padding="0"
-                                Classes="Flat"
-                                Command="{Binding DuplicateCommand}"
-                                ToolTip.Tip="Duplicate frame">
-                                <avalonia:MaterialIcon IconSize="16" Kind="ContentDuplicate" />
-                            </Button>
-                            <Button
-                                Width="24"
-                                Height="24"
-                                Padding="0"
-                                Classes="Flat"
-                                Command="{Binding RemoveCommand}"
-                                ToolTip.Tip="Delete frame">
-                                <avalonia:MaterialIcon IconSize="16" Kind="Trash" />
-                            </Button>
-                        </StackPanel>
-                    </Grid>
+                                        Padding="0"
+                                        Classes="Flat"
+                                        Command="{Binding DuplicateCommand}"
+                                        ToolTip.Tip="Duplicate segment">
+                                        <avalonia:MaterialIcon IconSize="16" Kind="ContentDuplicate" />
+                                    </Button>
+                                    <Button
+                                        Width="24"
+                                        Height="24"
+                                        Padding="0"
+                                        Classes="Flat"
+                                        Command="{Binding RemoveCommand}"
+                                        ToolTip.Tip="Remove segment">
+                                        <avalonia:MaterialIcon IconSize="16" Kind="Trash" />
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                        </Grid>
+                    </Border>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
-
-        <Button
-            Padding="12,6"
-            HorizontalAlignment="Left"
-            Command="{Binding AddSegmentCommand}"
-            Content="Add frame" />
     </StackPanel>
 </UserControl>
