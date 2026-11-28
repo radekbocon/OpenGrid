@@ -9,6 +9,7 @@ namespace OpenGrid.Models;
 public class LedEffectSettings
 {
     private List<RpmLedSegment> _rpmSegments = [];
+    private List<RpmGradientStop> _gradientStops = [];
 
     public LedEffectType Type { get; set; } = LedEffectType.Rpm;
 
@@ -19,6 +20,20 @@ public class LedEffectSettings
         get => _rpmSegments;
         set => _rpmSegments = value ?? [];
     }
+
+    /// <summary>Colour stops for <see cref="LedEffectType.RpmGradient"/>.</summary>
+    public List<RpmGradientStop> GradientStops
+    {
+        get => _gradientStops;
+        set => _gradientStops = value ?? [];
+    }
+
+    /// <summary>Flash the lit LEDs once this redline percentage is reached.</summary>
+    public bool GradientFlicker { get; set; }
+
+    public int GradientFlickerThresholdPercent { get; set; } = RpmGradientStop.MaxThresholdPercent;
+
+    public int GradientFlickerMs { get; set; } = RpmLedSegment.DefaultFlickerMs;
 
     public LedEffectSettings Clone()
     {
@@ -38,6 +53,13 @@ public class LedEffectSettings
                         .ToList(),
                 })
                 .ToList(),
+            GradientStops = GradientStops
+                .Where(static stop => stop is not null)
+                .Select(static stop => stop.Clone())
+                .ToList(),
+            GradientFlicker = GradientFlicker,
+            GradientFlickerThresholdPercent = GradientFlickerThresholdPercent,
+            GradientFlickerMs = GradientFlickerMs,
         };
     }
 }
@@ -47,6 +69,7 @@ public static class LedEffectTypeExtensions
     public static string GetDisplayName(this LedEffectType type) => type switch
     {
         LedEffectType.Rpm => "Segmented RPM",
+        LedEffectType.RpmGradient => "RPM Gradient",
         _ => type.ToString(),
     };
 }

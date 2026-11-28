@@ -88,17 +88,26 @@ public sealed class RpmLedEffectService : IRpmLedEffectService
 
         foreach (var effect in preset?.Configuration.Effects ?? [])
         {
-            if (effect is not { IsEnabled: true, Type: LedEffectType.Rpm })
+            if (effect is not { IsEnabled: true })
             {
                 continue;
             }
 
-            hasEnabledEffect = true;
-            var firstFrame = RpmLedSegment.Normalize(effect.RpmSegments, device.RpmLedCount)
-                .FirstOrDefault();
-            if (firstFrame is not null)
+            if (effect.Type == LedEffectType.Rpm)
             {
-                OverlayFrame(leds, firstFrame.Leds);
+                hasEnabledEffect = true;
+                var firstFrame = RpmLedSegment.Normalize(effect.RpmSegments, device.RpmLedCount)
+                    .FirstOrDefault();
+                if (firstFrame is not null)
+                {
+                    OverlayFrame(leds, firstFrame.Leds);
+                }
+            }
+            else if (effect.Type == LedEffectType.RpmGradient)
+            {
+                // A gradient has no LEDs lit before the lowest configured
+                // stop, which is also its state before telemetry arrives.
+                hasEnabledEffect = true;
             }
         }
 
@@ -142,36 +151,71 @@ public sealed class RpmLedEffectService : IRpmLedEffectService
         }
     }
 
-    private (List<Color> Leds, RpmLedSegment? FlickerFrame) ResolveLeds(
+    private (List<Color> Leds, FlickerSettings? Flicker) ResolveLeds(
         LedPreset? preset,
         TelemetryRecord telemetry,
         int ledCount)
     {
         var leds = Enumerable.Repeat(RpmLedSegment.OffLed, ledCount).ToList();
-        RpmLedSegment? flickerFrame = null;
+        FlickerSettings? flicker = null;
+        var thresholdPercent = GetRedlinePercent(telemetry);
+        var effects = (preset?.Configuration.Effects ?? [])
+            .Where(static effect => effect is { IsEnabled: true })
+            .ToList();
 
-        foreach (var effect in preset?.Configuration.Effects ?? [])
+        for (var i = 0; i < effects.Count; i++)
         {
-            if (effect is not { IsEnabled: true, Type: LedEffectType.Rpm })
+            var effect = effects[i];
+            switch (effect.Type)
             {
-                continue;
-            }
+                case LedEffectType.Rpm:
+                {
+                    var frame = SelectActiveFrame(
+                        thresholdPercent,
+                        RpmLedSegment.Normalize(effect.RpmSegments, ledCount));
+                    if (frame is null)
+                    {
+                        continue;
+                    }
 
-            var segments = RpmLedSegment.Normalize(effect.RpmSegments, ledCount);
-            var frame = SelectActiveFrame(telemetry, segments);
-            if (frame is null)
-            {
-                continue;
-            }
+                    OverlayFrame(leds, frame.Leds);
+                    if (frame.Flicker)
+                    {
+                        flicker ??= new FlickerSettings($"{i}:{frame.ThresholdPercent}", frame.FlickerMs);
+                    }
 
-            OverlayFrame(leds, frame.Leds);
-            if (flickerFrame is null && frame.Flicker)
-            {
-                flickerFrame = frame;
+                    break;
+                }
+                case LedEffectType.RpmGradient:
+                {
+                    var color = RpmGradientStop.GetColor(
+                        RpmGradientStop.Normalize(effect.GradientStops),
+                        thresholdPercent);
+                    var litCount = Math.Min(ledCount, (int)Math.Floor(thresholdPercent / 100f * ledCount));
+                    for (var led = 0; led < litCount; led++)
+                    {
+                        leds[led] = color;
+                    }
+
+                    var flashAt = Math.Clamp(
+                        effect.GradientFlickerThresholdPercent,
+                        RpmGradientStop.MinThresholdPercent,
+                        RpmGradientStop.MaxThresholdPercent);
+                    if (effect.GradientFlicker && thresholdPercent >= flashAt)
+                    {
+                        flicker ??= new FlickerSettings(
+                            $"gradient:{i}:{flashAt}",
+                            Math.Clamp(effect.GradientFlickerMs,
+                                RpmLedSegment.MinFlickerMs,
+                                RpmLedSegment.MaxFlickerMs));
+                    }
+
+                    break;
+                }
             }
         }
 
-        return (leds, flickerFrame);
+        return (leds, flicker);
     }
 
     private static void OverlayFrame(IList<Color> leds, IReadOnlyList<Color> frame)
@@ -187,7 +231,7 @@ public sealed class RpmLedEffectService : IRpmLedEffectService
         }
     }
 
-    private bool ResolveLightsOn(string deviceId, RpmLedSegment? frame)
+    private bool ResolveLightsOn(string deviceId, FlickerSettings? flicker)
     {
         lock (_sync)
         {
@@ -197,10 +241,7 @@ public sealed class RpmLedEffectService : IRpmLedEffectService
                 _flickerStates[deviceId] = state;
             }
 
-            var frameId = frame is null
-                ? "off"
-                : $"{frame.ThresholdPercent}:{frame.Flicker}:{frame.FlickerMs}:{string.Join(',', frame.Leds)}";
-
+            var frameId = flicker?.Id ?? "off";
             if (frameId != state.FrameId)
             {
                 state.FrameId = frameId;
@@ -208,13 +249,13 @@ public sealed class RpmLedEffectService : IRpmLedEffectService
                 state.LastToggleTicks = DateTime.Now.Ticks;
             }
 
-            if (frame?.Flicker != true)
+            if (flicker is null)
             {
                 state.LightsOn = true;
                 return true;
             }
 
-            var intervalTicks = TimeSpan.FromMilliseconds(Math.Max(1, frame.FlickerMs)).Ticks;
+            var intervalTicks = TimeSpan.FromMilliseconds(Math.Max(1, flicker.IntervalMs)).Ticks;
             var now = DateTime.Now.Ticks;
             if (now - state.LastToggleTicks >= intervalTicks)
             {
@@ -226,17 +267,14 @@ public sealed class RpmLedEffectService : IRpmLedEffectService
         }
     }
 
-    private RpmLedSegment? SelectActiveFrame(
-        TelemetryRecord telemetry,
+    private static RpmLedSegment? SelectActiveFrame(
+        float thresholdPercent,
         IReadOnlyList<RpmLedSegment> segments)
     {
-        var referenceRpm = GetReferenceRpm(telemetry);
-        var fraction = Math.Clamp(telemetry.EngineRpm / Math.Max(referenceRpm, 1f), 0f, 1f) * 100f;
-
         RpmLedSegment? active = null;
         foreach (var segment in segments)
         {
-            if (fraction < segment.ThresholdPercent)
+            if (thresholdPercent < segment.ThresholdPercent)
             {
                 break;
             }
@@ -245,6 +283,12 @@ public sealed class RpmLedEffectService : IRpmLedEffectService
         }
 
         return active;
+    }
+
+    private float GetRedlinePercent(TelemetryRecord telemetry)
+    {
+        var referenceRpm = GetReferenceRpm(telemetry);
+        return Math.Clamp(telemetry.EngineRpm / Math.Max(referenceRpm, 1f), 0f, 1f) * 100f;
     }
 
     private float GetReferenceRpm(TelemetryRecord telemetry)
@@ -276,6 +320,9 @@ public sealed class RpmLedEffectService : IRpmLedEffectService
             _flickerStates.Clear();
         }
     }
+
+    /// <summary>Identifies the active flashing part of an effect and its timing.</summary>
+    private sealed record FlickerSettings(string Id, int IntervalMs);
 
     private sealed class FlickerState
     {

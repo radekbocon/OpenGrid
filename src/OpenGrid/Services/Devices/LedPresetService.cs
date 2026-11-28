@@ -99,9 +99,24 @@ public sealed class LedPresetService : ILedPresetService
 
         foreach (var effect in configuration.Effects)
         {
-            if (effect.Type == LedEffectType.Rpm && effect.RpmSegments.Count == 0)
+            if (effect.Type == LedEffectType.Rpm)
             {
-                effect.RpmSegments = RpmLedSegment.CreateDefault(configuration.LedCount);
+                if (effect.RpmSegments.Count == 0)
+                {
+                    effect.RpmSegments = RpmLedSegment.CreateDefault(configuration.LedCount);
+                }
+            }
+            else if (effect.Type == LedEffectType.RpmGradient)
+            {
+                effect.GradientStops = RpmGradientStop.Normalize(effect.GradientStops);
+                effect.GradientFlickerThresholdPercent = Math.Clamp(
+                    effect.GradientFlickerThresholdPercent,
+                    RpmGradientStop.MinThresholdPercent,
+                    RpmGradientStop.MaxThresholdPercent);
+                effect.GradientFlickerMs = Math.Clamp(
+                    effect.GradientFlickerMs,
+                    RpmLedSegment.MinFlickerMs,
+                    RpmLedSegment.MaxFlickerMs);
             }
         }
     }
@@ -166,6 +181,10 @@ public sealed class LedPresetService : ILedPresetService
                 Type = effect.Type,
                 IsEnabled = effect.IsEnabled,
                 RpmSegments = ParseSegments(effect.RpmSegments),
+                GradientStops = ParseGradientStops(effect.GradientStops),
+                GradientFlicker = effect.GradientFlicker,
+                GradientFlickerThresholdPercent = effect.GradientFlickerThresholdPercent,
+                GradientFlickerMs = effect.GradientFlickerMs,
             })
             .ToList();
 
@@ -201,6 +220,14 @@ public sealed class LedPresetService : ILedPresetService
                 segment.FlickerMs))
             .ToList();
 
+    private static List<RpmGradientStop> ParseGradientStops(IEnumerable<RpmGradientStopDto>? stops) =>
+        (stops ?? [])
+            .Where(static stop => stop is not null)
+            .Select(static stop => new RpmGradientStop(
+                stop.ThresholdPercent,
+                string.IsNullOrWhiteSpace(stop.Color) ? RpmLedSegment.OffLed : Color.Parse(stop.Color)))
+            .ToList();
+
     private static LedPresetDto ToDto(LedPreset preset)
     {
         return new LedPresetDto
@@ -225,6 +252,16 @@ public sealed class LedPresetService : ILedPresetService
                                 Leds = segment.Leds.Select(static led => led.ToString()).ToList(),
                             })
                             .ToList(),
+                        GradientStops = effect.GradientStops
+                            .Select(static stop => new RpmGradientStopDto
+                            {
+                                ThresholdPercent = stop.ThresholdPercent,
+                                Color = stop.Color.ToString(),
+                            })
+                            .ToList(),
+                        GradientFlicker = effect.GradientFlicker,
+                        GradientFlickerThresholdPercent = effect.GradientFlickerThresholdPercent,
+                        GradientFlickerMs = effect.GradientFlickerMs,
                     })
                     .ToList(),
             },
@@ -288,6 +325,13 @@ public sealed class LedPresetService : ILedPresetService
         public LedEffectType Type { get; init; }
         public bool IsEnabled { get; init; } = true;
         public List<RpmLedSegmentDto>? RpmSegments { get; init; }
+        public List<RpmGradientStopDto>? GradientStops { get; init; }
+        public bool GradientFlicker { get; init; }
+
+        public int GradientFlickerThresholdPercent { get; init; } = RpmGradientStop.MaxThresholdPercent;
+
+        // Presets saved before this setting existed keep the original timing.
+        public int GradientFlickerMs { get; init; } = RpmLedSegment.DefaultFlickerMs;
     }
 
     private class RpmLedSegmentDto
@@ -299,5 +343,11 @@ public sealed class LedPresetService : ILedPresetService
         public int FlickerMs { get; init; } = RpmLedSegment.DefaultFlickerMs;
 
         public List<string>? Leds { get; init; }
+    }
+
+    private class RpmGradientStopDto
+    {
+        public int ThresholdPercent { get; init; }
+        public string? Color { get; init; }
     }
 }

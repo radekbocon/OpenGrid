@@ -8,8 +8,8 @@ using OpenGrid.Models;
 namespace OpenGrid.ViewModels;
 
 /// <summary>
-/// Editor for an LED preset. The preset holds an ordered list of effects;
-/// currently the segmented RPM effect is implemented.
+/// Editor for an LED preset. The preset holds an ordered list of effects:
+/// segmented RPM frames and RPM gradients.
 /// </summary>
 public sealed partial class LedConfigurationViewModel : ViewModelBase, INotifyDataErrorInfo
 {
@@ -97,6 +97,10 @@ public sealed partial class LedConfigurationViewModel : ViewModelBase, INotifyDa
         {
             settings.RpmSegments = RpmLedSegment.CreateDefault(LedCount);
         }
+        else if (type == LedEffectType.RpmGradient)
+        {
+            settings.GradientStops = RpmGradientStop.CreateDefault();
+        }
 
         Configuration.Effects.Add(settings);
         Effects.Add(CreateEffectViewModel(settings));
@@ -111,6 +115,10 @@ public sealed partial class LedConfigurationViewModel : ViewModelBase, INotifyDa
         LedEffectType.Rpm => new RpmLedEffectViewModel(
             settings,
             LedCount,
+            OnEffectChanged,
+            OnEffectRemoved),
+        LedEffectType.RpmGradient => new RpmGradientLedEffectViewModel(
+            settings,
             OnEffectChanged,
             OnEffectRemoved),
         _ => throw new ArgumentOutOfRangeException(nameof(settings), settings.Type, "Unsupported LED effect type."),
