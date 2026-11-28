@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DialogHostAvalonia;
@@ -158,12 +159,18 @@ public partial class DevicesViewModel : ViewModelBase
 
     private void OnMozaStatusChanged(object? sender, string deviceId)
     {
-        var item = Devices.FirstOrDefault(x => x.Device?.Id == deviceId);
-        if (item?.Device is null)
+        // Serial I/O runs on worker threads, so the status callback does too.
+        // ObservableCollection and bound properties must only change on the UI
+        // thread.
+        Dispatcher.UIThread.Post(() =>
         {
-            return;
-        }
+            var item = Devices.FirstOrDefault(x => x.Device?.Id == deviceId);
+            if (item?.Device is null)
+            {
+                return;
+            }
 
-        item.Status = item.Device.Status;
+            item.Status = item.Device.Status;
+        });
     }
 }
