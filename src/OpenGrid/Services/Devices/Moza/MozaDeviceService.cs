@@ -30,11 +30,15 @@ public sealed class MozaDeviceService : IMozaDeviceService
     private readonly IRpmLedEffectService _rpmLedEffectService;
     private readonly Dictionary<string, MozaConnection> _connections = [];
     private readonly SemaphoreSlim _sync = new(1, 1);
+    private readonly Lock _ledSync = new();
 
-    private TelemetryRecord? _lastTelemetry;
-    private SteamGame? _currentGame;
+    private Task _ledUpdateTask = Task.CompletedTask;
+    private LedTelemetrySnapshot? _pendingSnapshot;
+    private LedTelemetrySnapshot? _currentSnapshot;
     private DateTime _lastSendTimestamp;
     private bool _disposed;
+
+    private sealed record LedTelemetrySnapshot(TelemetryRecord? Telemetry, SteamGame? Game);
 
     public event EventHandler<string>? StatusChanged;
 
@@ -58,7 +62,7 @@ public sealed class MozaDeviceService : IMozaDeviceService
     {
         try
         {
-            await _sync.WaitAsync();
+            await _sync.WaitAsync().ConfigureAwait(false);
 
             if (_disposed)
             {
@@ -77,7 +81,7 @@ public sealed class MozaDeviceService : IMozaDeviceService
 
             foreach (var device in activeDevices)
             {
-                await GetOrCreateConnectionAsync(device);
+                await GetOrCreateConnectionAsync(device).ConfigureAwait(false);
             }
         }
         finally
@@ -90,7 +94,7 @@ public sealed class MozaDeviceService : IMozaDeviceService
     {
         try
         {
-            await _sync.WaitAsync();
+            await _sync.WaitAsync().ConfigureAwait(false);
 
             if (_disposed)
             {
@@ -107,7 +111,7 @@ public sealed class MozaDeviceService : IMozaDeviceService
 
             if (device.IsRpmLedActive())
             {
-                await GetOrCreateConnectionAsync(device);
+                await GetOrCreateConnectionAsync(device).ConfigureAwait(false);
             }
             else
             {
@@ -122,34 +126,42 @@ public sealed class MozaDeviceService : IMozaDeviceService
 
     public void RemoveDevice(string deviceId)
     {
-        try
+        Task.Run(async () =>
         {
-            _sync.Wait();
-            RemoveConnection(deviceId);
-        }
-        finally
-        {
-            _sync.Release();
-        }
+            await _sync.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                if (!_disposed)
+                {
+                    RemoveConnection(deviceId);
+                }
+            }
+            finally
+            {
+                _sync.Release();
+            }
+        }).FireAndForgetSafe();
     }
 
     private async Task GetOrCreateConnectionAsync(MozaSerialDevice device)
     {
         await Task.Run(() =>
         {
+            var snapshot = Volatile.Read(ref _currentSnapshot);
+
             if (_connections.TryGetValue(device.Id, out var connection))
             {
                 connection.UpdateDevice(device);
                 connection.Open();
-                SendLedsToConnection(connection);
+                SendLedsToConnection(connection, snapshot);
                 return;
             }
 
             connection = new MozaConnection(device, OnConnectionStatusChanged, GetInitialFrame);
             _connections[device.Id] = connection;
             connection.Open();
-            SendLedsToConnection(connection);
-        });
+            SendLedsToConnection(connection, snapshot);
+        }).ConfigureAwait(false);
     }
 
     private IReadOnlyList<Color> GetInitialFrame(MozaSerialDevice device)
@@ -184,8 +196,8 @@ public sealed class MozaDeviceService : IMozaDeviceService
     {
         try
         {
-            _lastTelemetry = e.Telemetry;
-            _currentGame = e.Game;
+            var snapshot = new LedTelemetrySnapshot(e.Telemetry, e.Game);
+            Volatile.Write(ref _currentSnapshot, snapshot);
 
             var now = DateTime.Now;
             var minInterval = TimeSpan.FromMilliseconds(MinSendIntervalMs);
@@ -195,7 +207,7 @@ public sealed class MozaDeviceService : IMozaDeviceService
             }
 
             _lastSendTimestamp = now;
-            SendLeds();
+            QueueLedUpdate(snapshot);
         }
         catch (Exception exception)
         {
@@ -216,16 +228,68 @@ public sealed class MozaDeviceService : IMozaDeviceService
         // to the live LED pipeline with no lit LEDs, which is seen as all LEDs
         // going dark. Leaving the port alone lets the wheel keep/return to the
         // idle colours configured in Pit House or on the wheel itself.
-        _lastTelemetry = null;
-        _currentGame = null;
+        Volatile.Write(ref _currentSnapshot, null);
+        lock (_ledSync)
+        {
+            _pendingSnapshot = null;
+        }
     }
 
-    private void SendLeds()
+    private void QueueLedUpdate(LedTelemetrySnapshot snapshot)
     {
-        List<MozaConnection> connections;
+        if (_disposed)
+        {
+            return;
+        }
+
+        // Telemetry ticks at 240 Hz. Keep only the newest frame and coalesce
+        // writes into one background worker so the UI thread never waits on a
+        // serial port or on the connection lock.
+        lock (_ledSync)
+        {
+            _pendingSnapshot = snapshot;
+            if (!_ledUpdateTask.IsCompleted)
+            {
+                return;
+            }
+
+            _ledUpdateTask = Task.Run(ProcessLedUpdatesAsync);
+        }
+    }
+
+    private async Task ProcessLedUpdatesAsync()
+    {
         try
         {
-            _sync.Wait();
+            while (!_disposed)
+            {
+                LedTelemetrySnapshot snapshot;
+                lock (_ledSync)
+                {
+                    if (_pendingSnapshot is null)
+                    {
+                        return;
+                    }
+
+                    snapshot = _pendingSnapshot;
+                    _pendingSnapshot = null;
+                }
+
+                await SendLedsAsync(snapshot).ConfigureAwait(false);
+            }
+        }
+        catch (Exception exception)
+        {
+            Log.Error(exception, "Error sending LEDs");
+        }
+    }
+
+    private async Task SendLedsAsync(LedTelemetrySnapshot snapshot)
+    {
+        List<MozaConnection> connections;
+        await _sync.WaitAsync().ConfigureAwait(false);
+        try
+        {
             connections = _connections.Values.ToList();
         }
         finally
@@ -235,47 +299,57 @@ public sealed class MozaDeviceService : IMozaDeviceService
 
         foreach (var connection in connections)
         {
-            SendLedsToConnection(connection);
+            SendLedsToConnection(connection, snapshot);
         }
     }
 
-    private void SendLedsToConnection(MozaConnection connection)
+    private void SendLedsToConnection(MozaConnection connection, LedTelemetrySnapshot? snapshot)
     {
-        var snapshot = _rpmLedEffectService.Evaluate(connection.Device, _lastTelemetry, _currentGame);
-        if (snapshot is null)
+        if (snapshot?.Telemetry is null)
         {
             return;
         }
 
-        connection.WriteFrame(snapshot, connection.Device.RpmLedCount);
-    }
+        var leds = _rpmLedEffectService.Evaluate(connection.Device, snapshot.Telemetry, snapshot.Game);
+        if (leds is null)
+        {
+            return;
+        }
 
+        connection.WriteFrame(leds, connection.Device.RpmLedCount);
+    }
 
     public void Dispose()
     {
-        try
+        if (Interlocked.Exchange(ref _disposed, true))
         {
-            _sync.Wait();
-
-            if (_disposed)
-            {
-                return;
-            }
-
-            _disposed = true;
-            _telemetryService.TelemetryReceived -= OnTelemetryReceived;
-            _telemetryService.TelemetryStatusChanged -= OnTelemetryStatusChanged;
-            _settingsService.SettingsChanged -= OnSettingsChanged;
-
-            foreach (var deviceId in _connections.Keys.ToList())
-            {
-                RemoveConnection(deviceId);
-            }
+            return;
         }
-        finally
+
+        lock (_ledSync)
         {
-            _sync.Release();
+            _pendingSnapshot = null;
         }
+
+        _telemetryService.TelemetryReceived -= OnTelemetryReceived;
+        _telemetryService.TelemetryStatusChanged -= OnTelemetryStatusChanged;
+        _settingsService.SettingsChanged -= OnSettingsChanged;
+
+        Task.Run(async () =>
+        {
+            await _sync.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                foreach (var deviceId in _connections.Keys.ToList())
+                {
+                    RemoveConnection(deviceId);
+                }
+            }
+            finally
+            {
+                _sync.Release();
+            }
+        }).FireAndForgetSafe();
     }
 
     private sealed class MozaConnection
@@ -444,7 +518,7 @@ public sealed class MozaDeviceService : IMozaDeviceService
             _lastColorSignature = signature;
         }
 
-        public static uint BuildMask(IEnumerable<Color> leds)
+        private static uint BuildMask(IEnumerable<Color> leds)
         {
             uint mask = 0;
             var index = 0;
