@@ -7,6 +7,7 @@ namespace OpenGrid.Models;
 public enum LedEffectType
 {
     Rpm,
+    RpmGradient,
 }
 
 /// <summary>
