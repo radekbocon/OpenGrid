@@ -28,7 +28,7 @@ public sealed partial class RpmLedEffectViewModel : LedEffectViewModel
             Segments.Add(new RpmLedSegmentViewModel(
                 segment,
                 ledCount,
-                NotifyChanged,
+                SaveSegments,
                 RemoveSegment,
                 DuplicateSegment));
         }
@@ -58,7 +58,7 @@ public sealed partial class RpmLedEffectViewModel : LedEffectViewModel
         Segments.Add(new RpmLedSegmentViewModel(
             new RpmLedSegment(Enumerable.Repeat(RpmLedSegment.OffLed, _ledCount), 100),
             _ledCount,
-            NotifyChanged,
+            SaveSegments,
             RemoveSegment,
             DuplicateSegment));
 
@@ -77,7 +77,7 @@ public sealed partial class RpmLedEffectViewModel : LedEffectViewModel
         Segments.Insert(index + 1, new RpmLedSegmentViewModel(
             segment.ToModel(),
             _ledCount,
-            NotifyChanged,
+            SaveSegments,
             RemoveSegment,
             DuplicateSegment));
 

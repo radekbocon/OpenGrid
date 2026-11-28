@@ -31,8 +31,6 @@ public interface IRpmLedEffectService : IDisposable
 /// </summary>
 public sealed class RpmLedEffectService : IRpmLedEffectService
 {
-    private static readonly long FlickerIntervalTicks = TimeSpan.FromMilliseconds(200).Ticks;
-
     private readonly ICarConfigService _carConfigService;
     private readonly IDeviceService _deviceService;
     private readonly ILedPresetService _presetService;
@@ -201,7 +199,7 @@ public sealed class RpmLedEffectService : IRpmLedEffectService
 
             var frameId = frame is null
                 ? "off"
-                : $"{frame.ThresholdPercent}:{frame.Flicker}:{string.Join(',', frame.Leds)}";
+                : $"{frame.ThresholdPercent}:{frame.Flicker}:{frame.FlickerMs}:{string.Join(',', frame.Leds)}";
 
             if (frameId != state.FrameId)
             {
@@ -216,8 +214,9 @@ public sealed class RpmLedEffectService : IRpmLedEffectService
                 return true;
             }
 
+            var intervalTicks = TimeSpan.FromMilliseconds(Math.Max(1, frame.FlickerMs)).Ticks;
             var now = DateTime.Now.Ticks;
-            if (now - state.LastToggleTicks >= FlickerIntervalTicks)
+            if (now - state.LastToggleTicks >= intervalTicks)
             {
                 state.LightsOn = !state.LightsOn;
                 state.LastToggleTicks = now;
