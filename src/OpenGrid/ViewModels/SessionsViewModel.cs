@@ -105,9 +105,9 @@ public partial class SessionsViewModel : ViewModelBase
 
         if (confirmDialog.Result)
         {
-            _sessionRepository.DeleteSession(session.FileName);
-            OnPropertyChanged(nameof(HasMultipleLapSessions));
+            await Task.Run(() => _sessionRepository.DeleteSession(session.Id));
             Sessions.Remove(session);
+            OnPropertyChanged(nameof(HasMultipleLapSessions));
         }
     }
 }

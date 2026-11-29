@@ -92,7 +92,7 @@ public partial class LapSelectionViewModel : ObservableObject
 
         foreach (var (lap, session) in selectedLaps)
         {
-            var details = _sessionRepository.LoadSessionDetails(session);
+            var details = await _sessionRepository.LoadSessionDetailsAsync(session);
             var freshLap = details.Laps.First(l => l.Number == lap.Number);
             unsortedItems.Add((freshLap, session));
         }
