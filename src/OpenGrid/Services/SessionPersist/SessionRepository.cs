@@ -44,7 +44,7 @@ public class SessionRepository
 
     public SessionRepository(ITelemetryService telemetryService, ISettingsService settingsService)
     {
-        _db = new SessionDatabase(TelemetryFolder);
+        _db = new SessionDatabase(Program.AppDataDirectory);
         _telemetryService = telemetryService;
         _settingsService = settingsService;
         _telemetryService.TelemetryStatusChanged += TelemetryServiceOnTelemetryStatusChanged;
