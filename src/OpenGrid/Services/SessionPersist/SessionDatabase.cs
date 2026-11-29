@@ -117,6 +117,12 @@ public sealed class SessionDatabase : IDisposable
                 CREATE INDEX IF NOT EXISTS idx_samples_session_id
                     ON telemetry_samples(session_id, id);
                 """);
+            
+            // Warmup
+            _ = context.Sessions
+                .AsNoTracking()
+                .Include(x => x.Laps)
+                .FirstOrDefault();
         }
         finally
         {

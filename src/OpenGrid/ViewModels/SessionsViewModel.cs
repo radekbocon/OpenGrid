@@ -1,10 +1,12 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using CommunityToolkit.Mvvm.Input;
 using DialogHostAvalonia;
 using OpenGrid.Controls;
 using OpenGrid.Models.Telemetry;
 using OpenGrid.Services;
 using OpenGrid.Services.SessionPersist;
+using Serilog;
 
 namespace OpenGrid.ViewModels;
 
