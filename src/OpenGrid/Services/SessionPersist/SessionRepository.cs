@@ -9,12 +9,11 @@ public class SessionRepository
     private const float MinLapDistance = 100f;
     private static readonly TimeSpan MinLapTime = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan FlushInterval = TimeSpan.FromSeconds(15);
-    private static readonly string TelemetryFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "OpenGrid", "Telemetry");
 
     private readonly ITelemetryService _telemetryService;
     private readonly ISettingsService _settingsService;
     private readonly SessionDatabase _db;
-    private readonly object _sessionGate = new();
+    private readonly Lock _sessionGate = new();
 
     private DateTime _lastRecordTimestamp;
     private DateTime _lastFlushTime;
@@ -69,11 +68,6 @@ public class SessionRepository
     public async Task<SessionDetails> LoadSessionDetailsAsync(SessionInfo session)
     {
         return await Task.Run(() => _db.LoadSessionDetails(session));
-    }
-
-    public SessionDetails LoadSessionDetails(SessionInfo session)
-    {
-        return _db.LoadSessionDetails(session);
     }
 
     private void TelemetryServiceOnTelemetryStatusChanged(object? sender, TelemetryConnectionStatus e)
@@ -154,7 +148,7 @@ public class SessionRepository
                 CurrentSession.AddRecord(e.Telemetry);
                 _lastRecordTimestamp = now;
                 _lastReceived = null;
-                FlushPendingSamplesIfDue(now);
+                FlushPendingSamplesIfDue();
                 return;
             }
 
@@ -163,7 +157,7 @@ public class SessionRepository
                 CurrentSession.AddRecord(e.Telemetry);
                 _lastRecordTimestamp = now;
                 _lastReceived = null;
-                FlushPendingSamplesIfDue(now);
+                FlushPendingSamplesIfDue();
                 return;
             }
 
@@ -171,7 +165,7 @@ public class SessionRepository
         }
     }
 
-    private void FlushPendingSamplesIfDue(DateTime now)
+    private void FlushPendingSamplesIfDue()
     {
         if (CurrentSession is null)
         {
