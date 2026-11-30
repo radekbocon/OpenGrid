@@ -1,6 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using OpenGrid.Services;
 using OpenGrid.Services.Dashboard;
+using OpenGrid.Services.Database;
+using OpenGrid.Services.Database.Migrations;
+using OpenGrid.Services.DbMigration;
 using OpenGrid.Services.Devices;
 using OpenGrid.Services.Devices.Moza;
 using OpenGrid.Services.SessionPersist;
@@ -25,6 +28,11 @@ public static class ServiceRegistrator
         services.AddSingleton<ISettingsService, SettingsService>();
         services.AddSingleton<IThemeService, ThemeService>();
         services.AddSingleton<SessionRepository>();
+        services.AddSingleton<IDbMigration>(_ => new CreateSessionSchemaMigration());
+        services.AddSingleton<IDbMigration>(_ => new ImportCsvSessionsMigration());
+        services.AddSingleton(sp => new DbMigrationService(
+            () => new DbContext(Database.CreateConnectionString(Program.AppDataDirectory)),
+            sp.GetServices<IDbMigration>()));
         services.AddSingleton<SteamWatcher>();
         services.AddSingleton<SteamGameManager>();
         services.AddSingleton<IDashboardService, DashboardService>();

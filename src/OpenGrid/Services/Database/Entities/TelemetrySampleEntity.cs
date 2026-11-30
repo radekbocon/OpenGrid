@@ -1,4 +1,6 @@
-namespace OpenGrid.Services.SessionPersist.Entities;
+using System.ComponentModel.DataAnnotations;
+
+namespace OpenGrid.Services.Database.Entities;
 
 public sealed class TelemetrySampleEntity
 {

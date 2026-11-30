@@ -2,20 +2,24 @@ using System.Numerics;
 using Microsoft.EntityFrameworkCore;
 using OpenGrid.Models;
 using OpenGrid.Models.Telemetry;
-using OpenGrid.Services.SessionPersist.Entities;
+using OpenGrid.Services.Database.Entities;
 
-namespace OpenGrid.Services.SessionPersist;
+namespace OpenGrid.Services.Database;
 
-public sealed class SessionDatabase : IDisposable
+public sealed class Database : IDisposable
 {
     private readonly string _connectionString;
 
-    public SessionDatabase(string folder)
+    public Database(string folder)
+    {
+        _connectionString = CreateConnectionString(folder);
+        Initialize();
+    }
+
+    internal static string CreateConnectionString(string folder)
     {
         Directory.CreateDirectory(folder);
-        var dbPath = Path.Combine(folder, "opengrid.db");
-        _connectionString = $"Data Source={dbPath};Cache=Shared";
-        Initialize();
+        return $"Data Source={Path.Combine(folder, "opengrid.db")};Cache=Shared";
     }
 
     private void Initialize()
@@ -28,97 +32,12 @@ public sealed class SessionDatabase : IDisposable
                 PRAGMA journal_mode = WAL;
                 PRAGMA foreign_keys = ON;
                 PRAGMA busy_timeout = 5000;
-                PRAGMA user_version = 1;
-
-                CREATE TABLE IF NOT EXISTS sessions (
-                    id              TEXT    NOT NULL PRIMARY KEY,
-                    game_app_id     INTEGER NOT NULL,
-                    car_name        TEXT    NOT NULL DEFAULT '',
-                    track_name      TEXT    NOT NULL DEFAULT '',
-                    session_type    INTEGER NOT NULL,
-                    start_time_utc  REAL    NOT NULL,
-                    is_finalized    INTEGER NOT NULL DEFAULT 0,
-                    created_at_utc  REAL    NOT NULL DEFAULT (unixepoch('subsec'))
-                );
-
-                CREATE TABLE IF NOT EXISTS laps (
-                    session_id      TEXT    NOT NULL,
-                    number          INTEGER NOT NULL,
-                    time_seconds    REAL    NOT NULL,
-                    is_valid        INTEGER NOT NULL,
-                    PRIMARY KEY (session_id, number),
-                    FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
-                ) WITHOUT ROWID;
-
-                CREATE TABLE IF NOT EXISTS telemetry_samples (
-                    id                  INTEGER PRIMARY KEY,
-                    session_id          TEXT    NOT NULL,
-                    timestamp_utc       REAL    NOT NULL,
-                    current_lap         INTEGER NOT NULL,
-
-                    speed_kmh           REAL    NOT NULL,
-                    gas                 REAL    NOT NULL,
-                    brake               REAL    NOT NULL,
-                    clutch              REAL    NOT NULL,
-                    steer_angle         REAL    NOT NULL,
-                    fuel                REAL    NOT NULL,
-                    current_gear        INTEGER NOT NULL,
-                    engine_rpm          REAL    NOT NULL,
-                    max_rpm             REAL    NOT NULL,
-
-                    tire_temp_fl        REAL    NOT NULL,
-                    tire_temp_fr        REAL    NOT NULL,
-                    tire_temp_rl        REAL    NOT NULL,
-                    tire_temp_rr        REAL    NOT NULL,
-
-                    tire_pressure_fl    REAL    NOT NULL,
-                    tire_pressure_fr    REAL    NOT NULL,
-                    tire_pressure_rl    REAL    NOT NULL,
-                    tire_pressure_rr    REAL    NOT NULL,
-
-                    lap_time_seconds    REAL    NOT NULL,
-                    distance            REAL    NOT NULL,
-
-                    last_lap_time_seconds   REAL NOT NULL,
-                    best_lap_time_seconds   REAL NOT NULL,
-                    delta_lap_time_seconds  REAL NOT NULL,
-                    is_delta_positive       INTEGER NOT NULL,
-
-                    abs_setting         INTEGER NOT NULL,
-                    tc1_setting         INTEGER NOT NULL,
-                    tc2_setting         INTEGER NOT NULL,
-
-                    position            INTEGER NOT NULL,
-                    engine_map          INTEGER NOT NULL,
-                    brake_bias          REAL    NOT NULL,
-                    is_valid_lap        INTEGER NOT NULL,
-
-                    sector_index        INTEGER NOT NULL,
-                    last_sector_time_seconds REAL NOT NULL,
-
-                    pos_x               REAL    NOT NULL,
-                    pos_y               REAL    NOT NULL,
-                    pos_z               REAL    NOT NULL,
-                    g_force_lat         REAL    NOT NULL,
-                    g_force_lon         REAL    NOT NULL,
-
-                    FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
-                );
-
-                CREATE INDEX IF NOT EXISTS idx_sessions_start_time
-                    ON sessions(start_time_utc DESC);
-
-                CREATE INDEX IF NOT EXISTS idx_laps_session
-                    ON laps(session_id);
-
-                CREATE INDEX IF NOT EXISTS idx_samples_session_lap_id
-                    ON telemetry_samples(session_id, current_lap, id);
-
-                CREATE INDEX IF NOT EXISTS idx_samples_session_id
-                    ON telemetry_samples(session_id, id);
                 """);
-            
-            // Warmup
+
+            // Bootstrap the baseline schema so the database is usable before migrations run.
+            SessionSchema.EnsureCreated(context);
+
+            // Warmup before first query run
             _ = context.Sessions
                 .AsNoTracking()
                 .Include(x => x.Laps)
@@ -287,7 +206,7 @@ public sealed class SessionDatabase : IDisposable
     {
     }
 
-    private SessionDbContext CreateContext() => new(_connectionString);
+    private DbContext CreateContext() => new(_connectionString);
 
     private static TelemetrySampleEntity ToSampleEntity(string sessionId, TelemetryRecord r)
     {

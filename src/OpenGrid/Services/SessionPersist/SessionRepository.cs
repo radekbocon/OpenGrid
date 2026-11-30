@@ -12,7 +12,7 @@ public class SessionRepository
 
     private readonly ITelemetryService _telemetryService;
     private readonly ISettingsService _settingsService;
-    private readonly SessionDatabase _db;
+    private readonly Database.Database _db;
     private readonly Lock _sessionGate = new();
 
     private DateTime _lastRecordTimestamp;
@@ -43,7 +43,7 @@ public class SessionRepository
 
     public SessionRepository(ITelemetryService telemetryService, ISettingsService settingsService)
     {
-        _db = new SessionDatabase(Program.AppDataDirectory);
+        _db = new Database.Database(Program.AppDataDirectory);
         _telemetryService = telemetryService;
         _settingsService = settingsService;
         _telemetryService.TelemetryStatusChanged += TelemetryServiceOnTelemetryStatusChanged;

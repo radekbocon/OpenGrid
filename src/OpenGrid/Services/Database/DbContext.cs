@@ -1,13 +1,13 @@
 using Microsoft.EntityFrameworkCore;
-using OpenGrid.Services.SessionPersist.Entities;
+using OpenGrid.Services.Database.Entities;
 
-namespace OpenGrid.Services.SessionPersist;
+namespace OpenGrid.Services.Database;
 
-public sealed class SessionDbContext : DbContext
+public sealed class DbContext : Microsoft.EntityFrameworkCore.DbContext
 {
     private readonly string _connectionString;
 
-    public SessionDbContext(string connectionString)
+    public DbContext(string connectionString)
     {
         _connectionString = connectionString;
     }

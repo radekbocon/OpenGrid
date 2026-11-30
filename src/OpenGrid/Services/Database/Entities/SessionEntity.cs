@@ -1,4 +1,4 @@
-namespace OpenGrid.Services.SessionPersist.Entities;
+namespace OpenGrid.Services.Database.Entities;
 
 public sealed class SessionEntity
 {
