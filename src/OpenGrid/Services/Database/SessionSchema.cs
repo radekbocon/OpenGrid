@@ -60,8 +60,6 @@ internal static class SessionSchema
                 lap_time_seconds    REAL    NOT NULL,
                 distance            REAL    NOT NULL,
 
-                last_lap_time_seconds   REAL NOT NULL,
-                best_lap_time_seconds   REAL NOT NULL,
                 delta_lap_time_seconds  REAL NOT NULL,
                 is_delta_positive       INTEGER NOT NULL,
 

@@ -85,8 +85,6 @@ public sealed class DbContext : Microsoft.EntityFrameworkCore.DbContext
             entity.Property(x => x.LapTimeSeconds).HasColumnName("lap_time_seconds");
             entity.Property(x => x.Distance).HasColumnName("distance");
 
-            entity.Property(x => x.LastLapTimeSeconds).HasColumnName("last_lap_time_seconds");
-            entity.Property(x => x.BestLapTimeSeconds).HasColumnName("best_lap_time_seconds");
             entity.Property(x => x.DeltaLapTimeSeconds).HasColumnName("delta_lap_time_seconds");
             entity.Property(x => x.IsDeltaPositive).HasColumnName("is_delta_positive");
 

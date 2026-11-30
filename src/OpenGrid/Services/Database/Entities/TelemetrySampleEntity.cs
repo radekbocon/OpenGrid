@@ -31,9 +31,7 @@ public sealed class TelemetrySampleEntity
 
     public required double LapTimeSeconds { get; set; }
     public required double Distance { get; set; }
-
-    public required double LastLapTimeSeconds { get; set; }
-    public required double BestLapTimeSeconds { get; set; }
+    
     public required double DeltaLapTimeSeconds { get; set; }
     public required int IsDeltaPositive { get; set; }
 

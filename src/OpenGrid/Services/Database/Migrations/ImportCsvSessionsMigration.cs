@@ -7,7 +7,6 @@ using OpenGrid.Services.Database.Entities;
 using OpenGrid.Services.Database.Migrations.LegacyCsv;
 using OpenGrid.Services.DbMigration;
 using Serilog;
-using DbContext = OpenGrid.Services.Database.DbContext;
 
 namespace OpenGrid.Services.Database.Migrations;
 
@@ -272,8 +271,6 @@ public sealed class ImportCsvSessionsMigration : IDbMigration
             TirePressureRr = row.TirePressureRR,
             LapTimeSeconds = row.LapTime,
             Distance = row.Distance,
-            LastLapTimeSeconds = row.LastLapTime,
-            BestLapTimeSeconds = row.BestLapTime,
             DeltaLapTimeSeconds = row.DeltaLapTime,
             IsDeltaPositive = row.IsDeltaPositive ? 1 : 0,
             AbsSetting = row.AbsSetting,
