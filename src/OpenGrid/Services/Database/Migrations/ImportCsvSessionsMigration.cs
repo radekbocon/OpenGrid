@@ -16,7 +16,7 @@ namespace OpenGrid.Services.Database.Migrations;
 /// </summary>
 public sealed class ImportCsvSessionsMigration : IDbMigration
 {
-    public const int MigrationVersion = 2;
+    public const int MigrationVersion = 1;
     private const int BatchSize = 500;
 
     private static readonly CsvConfiguration CsvConfig = new(CultureInfo.InvariantCulture)
