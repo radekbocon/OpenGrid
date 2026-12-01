@@ -54,46 +54,10 @@
                                 Classes="Body2"
                                 Opacity="0.6"
                                 Text="{Binding Label}" />
-                            <Button
-                                Name="Button"
-                                HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Stretch"
-                                BorderBrush="{DynamicResource MaterialDividerBrush}"
-                                BorderThickness="1"
-                                Classes="Flat"
-                                ToolTip.Tip="{Binding Summary}">
-                                <Button.Flyout>
-                                    <Flyout Placement="BottomEdgeAlignedLeft">
-                                        <StackPanel Width="240" Spacing="8">
-                                            <ScrollViewer MaxHeight="280">
-                                                <ItemsControl ItemsSource="{Binding Options}">
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate x:DataType="vm:SessionFilterOption">
-                                                            <CheckBox Content="{Binding Name}" IsChecked="{Binding IsSelected, Mode=TwoWay}" />
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
-                                            </ScrollViewer>
-                                            <Button
-                                                HorizontalAlignment="Right"
-                                                Command="{Binding ClearCommand}"
-                                                Content="Clear selection"
-                                                Theme="{StaticResource MaterialOutlineButton}" />
-                                        </StackPanel>
-                                    </Flyout>
-                                </Button.Flyout>
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                    <TextBlock
-                                        VerticalAlignment="Center"
-                                        Text="{Binding Summary}"
-                                        TextTrimming="CharacterEllipsis" />
-                                    <avalonia:MaterialIcon
-                                        Grid.Column="1"
-                                        VerticalAlignment="Center"
-                                        IconSize="18"
-                                        Kind="ChevronDown" />
-                                </Grid>
-                            </Button>
+                            <controls1:MultiComboBox
+                                ClearCommand="{Binding ClearCommand}"
+                                ItemsSource="{Binding Options}"
+                                Text="{Binding Summary}" />
                         </StackPanel>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
@@ -101,7 +65,8 @@
 
             <Button
                 Grid.Column="1"
-                HorizontalAlignment="Stretch"
+                Margin="0,0,0,1"
+                VerticalAlignment="Bottom"
                 BorderBrush="{DynamicResource MaterialDividerBrush}"
                 BorderThickness="1"
                 Classes="Flat"
