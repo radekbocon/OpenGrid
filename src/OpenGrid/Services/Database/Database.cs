@@ -158,7 +158,7 @@ public sealed class Database : IDisposable
                 info.LapInfo = laps
                     .Select(x => new LapInfo(x.Number, TimeSpan.FromSeconds(x.TimeSeconds), x.IsValid != 0))
                     .ToList();
-                info.LapInfo.MinBy(x => x.Time)?.IsFastest = true;
+                info.LapInfo.Where(x => x.IsValid).MinBy(x => x.Time)?.IsFastest = true;
             }
 
             sessions.Add(info);
