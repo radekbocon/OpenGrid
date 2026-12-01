@@ -1,7 +1,12 @@
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using OpenGrid.Services;
 using OpenGrid.Services.Dashboard;
+using OpenGrid.Services.Database;
+using OpenGrid.Services.Database.Migrations;
+using OpenGrid.Services.DbMigration;
 using OpenGrid.Services.Devices;
+using OpenGrid.Services.Devices.Moza;
 using OpenGrid.Services.SessionPersist;
 using OpenGrid.Services.Sound;
 using OpenGrid.Services.Telemetry;
@@ -24,10 +29,17 @@ public static class ServiceRegistrator
         services.AddSingleton<ISettingsService, SettingsService>();
         services.AddSingleton<IThemeService, ThemeService>();
         services.AddSingleton<SessionRepository>();
+        services.AddSingleton<IDbMigration>(_ => new ImportCsvSessionsMigration());
+        services.AddSingleton(sp => new DbMigrationService(
+            () => new SqliteConnection(Database.CreateConnectionString(Program.AppDataDirectory)),
+            sp.GetServices<IDbMigration>()));
         services.AddSingleton<SteamWatcher>();
         services.AddSingleton<SteamGameManager>();
         services.AddSingleton<IDashboardService, DashboardService>();
         services.AddSingleton<IDeviceService, DeviceService>();
+        services.AddSingleton<ILedPresetService, LedPresetService>();
+        services.AddSingleton<IRpmLedEffectService, RpmLedEffectService>();
+        services.AddSingleton<IMozaDeviceService, MozaDeviceService>();
         services.AddSingleton<IBassShakerPresetService, BassShakerPresetService>();
         services.AddSingleton<IBassShakerService, BassShakerService>();
         services.AddSingleton<ICarConfigService, CarConfigConfigService>();
@@ -46,6 +58,8 @@ public static class ServiceRegistrator
         services.AddTransient<LapSelectionViewModel>();
         services.AddTransient<CarsViewModel>();
         services.AddTransient<BassShakerPresetsViewModel>();
+        services.AddTransient<LedPresetsViewModel>();
+        services.AddTransient<PresetsViewModel>();
 
         return services;
     }

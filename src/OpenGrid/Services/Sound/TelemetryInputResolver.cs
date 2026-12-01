@@ -27,6 +27,12 @@ public static class TelemetryInputResolver
         
         if (settings.Input is TelemetryInput.WheelLock or TelemetryInput.WheelSpin)
         {
+            // Prevent impacts triggering the effects
+            if (telemetry.SpeedKmh < 10)
+            {
+                return (0, 1);
+            }
+            
             // Reversing makes the wheel speeds oppose the vehicle speed, which looks like a lock.
             if (settings.Input == TelemetryInput.WheelLock && IsGoingBackwards(telemetry))
             {

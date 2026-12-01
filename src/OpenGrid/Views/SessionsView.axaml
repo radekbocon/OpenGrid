@@ -35,7 +35,45 @@
                     IsVisible="{Binding HasMultipleLapSessions}" />
             </StackPanel>
         </controls1:PageHeader>
+        <Grid
+            MaxWidth="{StaticResource MaxPageWidth}"
+            Margin="0,0,0,8"
+            ColumnDefinitions="*,Auto"
+            ColumnSpacing="4"
+            DockPanel.Dock="Top">
+            <ItemsControl Grid.Column="0" ItemsSource="{Binding FilterGroups}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="3" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SessionFilterGroup">
+                        <StackPanel Margin="0,0,12,0" Spacing="4">
+                            <TextBlock
+                                Classes="Body2"
+                                Opacity="0.6"
+                                Text="{Binding Label}" />
+                            <controls1:MultiComboBox
+                                ClearCommand="{Binding ClearCommand}"
+                                ItemsSource="{Binding Options}"
+                                Text="{Binding Summary}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
 
+            <Button
+                Grid.Column="1"
+                Margin="0,0,0,1"
+                VerticalAlignment="Bottom"
+                BorderBrush="{DynamicResource MaterialDividerBrush}"
+                BorderThickness="1"
+                Classes="Flat"
+                Command="{Binding ClearAllFiltersCommand}"
+                Content="Clear all"
+                IsEnabled="{Binding HasActiveFilters}" />
+        </Grid>
 
         <ScrollViewer Padding="0,0,12,0">
             <ListBox

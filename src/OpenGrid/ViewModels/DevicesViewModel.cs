@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DialogHostAvalonia;
@@ -7,6 +8,7 @@ using OpenGrid.Models;
 using OpenGrid.Services;
 using OpenGrid.Services.Dashboard;
 using OpenGrid.Services.Devices;
+using OpenGrid.Services.Devices.Moza;
 using OpenGrid.Services.Sound;
 
 namespace OpenGrid.ViewModels;
@@ -14,11 +16,15 @@ namespace OpenGrid.ViewModels;
 public partial class DevicesViewModel : ViewModelBase
 {
     private readonly IDeviceService _deviceService;
+    private readonly IMozaDeviceService _mozaDeviceService;
     private readonly IDashboardService _dashboardService;
     private readonly DashboardLauncher _dashboardLauncher;
     private readonly IBassShakerService _bassShakerService;
     private readonly IBassShakerPresetService _bassShakerPresetService;
+    private readonly ILedPresetService _ledPresetService;
+    private readonly IRpmLedEffectService _rpmLedEffectService;
     private readonly ICarConfigService _carConfigService;
+    private bool _isStatusSubscribed;
 
     public ObservableCollection<DeviceItemViewModel> Devices { get; }
 
@@ -31,13 +37,25 @@ public partial class DevicesViewModel : ViewModelBase
 
     public bool IsDeviceSelected => SelectedDevice is not null;
 
-    public DevicesViewModel(IDeviceService deviceService, IDashboardService dashboardService, DashboardLauncher dashboardLauncher, IBassShakerService bassShakerService, IBassShakerPresetService bassShakerPresetService, ICarConfigService carConfigService)
+    public DevicesViewModel(
+        IDeviceService deviceService,
+        IMozaDeviceService mozaDeviceService,
+        IDashboardService dashboardService,
+        DashboardLauncher dashboardLauncher,
+        IBassShakerService bassShakerService,
+        IBassShakerPresetService bassShakerPresetService,
+        ILedPresetService ledPresetService,
+        IRpmLedEffectService rpmLedEffectService,
+        ICarConfigService carConfigService)
     {
         _deviceService = deviceService;
+        _mozaDeviceService = mozaDeviceService;
         _dashboardService = dashboardService;
         _dashboardLauncher = dashboardLauncher;
         _bassShakerService = bassShakerService;
         _bassShakerPresetService = bassShakerPresetService;
+        _ledPresetService = ledPresetService;
+        _rpmLedEffectService = rpmLedEffectService;
         _carConfigService = carConfigService;
         IsMenuItem = true;
         Devices = [];
@@ -45,6 +63,12 @@ public partial class DevicesViewModel : ViewModelBase
 
     protected override Task OnLoadedAsync()
     {
+        if (!_isStatusSubscribed)
+        {
+            _mozaDeviceService.StatusChanged += OnMozaStatusChanged;
+            _isStatusSubscribed = true;
+        }
+
         Devices.Clear();
         var devices = _deviceService.GetPersistedDevices();
         foreach (var device in devices)
@@ -54,6 +78,17 @@ public partial class DevicesViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasDevices));
         SelectedDevice = Devices.FirstOrDefault();
         return base.OnLoadedAsync();
+    }
+
+    protected override Task OnUnloadedAsync()
+    {
+        if (_isStatusSubscribed)
+        {
+            _mozaDeviceService.StatusChanged -= OnMozaStatusChanged;
+            _isStatusSubscribed = false;
+        }
+
+        return base.OnUnloadedAsync();
     }
 
     [RelayCommand]
@@ -85,7 +120,19 @@ public partial class DevicesViewModel : ViewModelBase
     {
         DeviceItemViewModel deviceItem = device.DeviceType switch
         {
-            DeviceType.Display => new DisplayDeviceItemViewModel(_deviceService, _dashboardService, _dashboardLauncher, OnRemove),
+            DeviceType.Display => new DisplayDeviceItemViewModel(
+                _deviceService,
+                _dashboardService,
+                _dashboardLauncher,
+                _carConfigService,
+                OnRemove),
+            DeviceType.MozaSerial => new MozaDeviceItemViewModel(
+                _deviceService,
+                _mozaDeviceService,
+                _ledPresetService,
+                _rpmLedEffectService,
+                _carConfigService,
+                OnRemove),
             DeviceType.Sound => new SoundDeviceItemViewModel(_deviceService, _bassShakerService, _bassShakerPresetService, _carConfigService, OnRemove),
             _ => throw new ArgumentOutOfRangeException(nameof(device.DeviceType), device.DeviceType, "Unsupported device type"),
         };
@@ -99,10 +146,31 @@ public partial class DevicesViewModel : ViewModelBase
         {
             _bassShakerService.RemoveDevice(soundDevice.Id);
         }
+        else if (item.Device is MozaSerialDevice mozaDevice)
+        {
+            _mozaDeviceService.RemoveDevice(mozaDevice.Id);
+        }
 
         Devices.Remove(item);
         SelectedDevice = Devices.FirstOrDefault();
         OnPropertyChanged(nameof(IsDeviceSelected));
         OnPropertyChanged(nameof(HasDevices));
+    }
+
+    private void OnMozaStatusChanged(object? sender, string deviceId)
+    {
+        // Serial I/O runs on worker threads, so the status callback does too.
+        // ObservableCollection and bound properties must only change on the UI
+        // thread.
+        Dispatcher.UIThread.Post(() =>
+        {
+            var item = Devices.FirstOrDefault(x => x.Device?.Id == deviceId);
+            if (item?.Device is null)
+            {
+                return;
+            }
+
+            item.Status = item.Device.Status;
+        });
     }
 }

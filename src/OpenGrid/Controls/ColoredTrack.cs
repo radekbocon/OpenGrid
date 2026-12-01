@@ -1,43 +1,29 @@
-using System;
-using System.Collections.Generic;
 using SkiaSharp;
 using ScottPlot;
 
 namespace OpenGrid.Controls;
 
-public class ColoredTrack : IPlottable, IDisposable
+public class ColoredTrack : IPlottable
 {
     public bool IsVisible { get; set; } = true;
     public IAxes Axes { get; set; } = new Axes();
 
     private readonly IReadOnlyList<double> _xs;
     private readonly IReadOnlyList<double> _ys;
-    private readonly float _lineWidth;
 
     private readonly int[] _segmentStarts;
     private readonly int[] _segmentEnds;
     private readonly SKColor[] _segmentColors;
-    private readonly SKPaint _paint;
 
     public ColoredTrack(
         IReadOnlyList<double> xs,
         IReadOnlyList<double> ys,
         IReadOnlyList<float>? gas,
         IReadOnlyList<float>? brake,
-        double segmentDistance = 10.0,
-        float lineWidth = 6)
+        double segmentDistance = 10.0)
     {
         _xs = xs;
         _ys = ys;
-        _lineWidth = lineWidth;
-        _paint = new SKPaint
-        {
-            IsStroke = true,
-            StrokeWidth = lineWidth,
-            IsAntialias = true,
-            StrokeCap = SKStrokeCap.Round,
-            StrokeJoin = SKStrokeJoin.Round
-        };
 
         int n = xs.Count;
         var starts = new List<int> { 0 };
@@ -125,19 +111,21 @@ public class ColoredTrack : IPlottable, IDisposable
 
     public IEnumerable<LegendItem> LegendItems => [];
 
-    public void Dispose()
-    {
-        _paint.Dispose();
-    }
-
     public void Render(RenderPack rp)
     {
         if (_segmentStarts.Length == 0)
             return;
 
+        using var paint = new SKPaint();
+        paint.IsStroke = true;
+        paint.StrokeWidth = 6;
+        paint.IsAntialias = true;
+        paint.StrokeCap = SKStrokeCap.Round;
+        paint.StrokeJoin = SKStrokeJoin.Round;
+
         for (int si = 0; si < _segmentStarts.Length; si++)
         {
-            _paint.Color = _segmentColors[si];
+            paint.Color = _segmentColors[si];
 
             int start = _segmentStarts[si];
             int end = _segmentEnds[si];
@@ -149,7 +137,7 @@ public class ColoredTrack : IPlottable, IDisposable
                 path.LineTo(Axes.GetPixelX(_xs[j]), Axes.GetPixelY(_ys[j]));
             }
 
-            rp.Canvas.DrawPath(path, _paint);
+            rp.Canvas.DrawPath(path, paint);
         }
     }
 }

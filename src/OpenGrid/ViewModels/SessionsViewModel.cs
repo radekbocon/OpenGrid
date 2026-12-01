@@ -1,24 +1,40 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using CommunityToolkit.Mvvm.Input;
 using DialogHostAvalonia;
 using OpenGrid.Controls;
 using OpenGrid.Models.Telemetry;
 using OpenGrid.Services;
 using OpenGrid.Services.SessionPersist;
+using Serilog;
 
 namespace OpenGrid.ViewModels;
 
 public partial class SessionsViewModel : ViewModelBase
 {
+    private const string UnknownTrackName = "Unknown track";
+    private const string UnknownCarName = "Unknown car";
+
     private readonly SessionRepository _sessionRepository;
     private readonly INavigationService _navigationService;
+    private List<SessionInfo> _allSessions = [];
 
     public bool CanStartRecording => !IsRecording;
     public bool CanStopRecording => IsRecording;
 
     public ObservableCollection<SessionInfo> Sessions { get; private set; } = [];
 
-    public bool HasMultipleLapSessions => Sessions.Any(s => s.LapInfo.Count > 0);
+    public SessionFilterGroup GameFilter { get; } = new("Game", "All games");
+    public SessionFilterGroup TrackFilter { get; } = new("Track", "All tracks");
+    public SessionFilterGroup CarFilter { get; } = new("Car", "All cars");
+    public ObservableCollection<SessionFilterGroup> FilterGroups { get; } = [];
+
+    public bool HasMultipleLapSessions => _allSessions.Any(s => s.LapInfo.Count > 0);
+
+    public bool HasActiveFilters =>
+        GameFilter.SelectedValues.Count > 0 ||
+        TrackFilter.SelectedValues.Count > 0 ||
+        CarFilter.SelectedValues.Count > 0;
 
     public bool IsRecording => _sessionRepository.IsRecording;
 
@@ -27,6 +43,14 @@ public partial class SessionsViewModel : ViewModelBase
         _sessionRepository = sessionRepository;
         _navigationService = navigationService;
         IsMenuItem = true;
+
+        FilterGroups.Add(GameFilter);
+        FilterGroups.Add(TrackFilter);
+        FilterGroups.Add(CarFilter);
+
+        GameFilter.SelectionChanged += FilterOnSelectionChanged;
+        TrackFilter.SelectionChanged += FilterOnSelectionChanged;
+        CarFilter.SelectionChanged += FilterOnSelectionChanged;
     }
 
     private void SessionRepositoryOnIsRecordingChanged(object? sender, bool e)
@@ -59,10 +83,60 @@ public partial class SessionsViewModel : ViewModelBase
     
     private async Task GetSessionsAsync()
     {
-        var sessions = await _sessionRepository.LoadSessionsAsync();
-        Sessions = new ObservableCollection<SessionInfo>(sessions);
-        OnPropertyChanged(nameof(Sessions));
+        _allSessions = await _sessionRepository.LoadSessionsAsync();
+        RefreshFilterOptions();
+        ApplyFilters();
         OnPropertyChanged(nameof(HasMultipleLapSessions));
+    }
+
+    private void RefreshFilterOptions()
+    {
+        var selectedGames = GameFilter.SelectedValues;
+        var selectedTracks = TrackFilter.SelectedValues;
+        var selectedCars = CarFilter.SelectedValues;
+
+        GameFilter.SetOptions(_allSessions.Select(s => s.Game.Name), selectedGames);
+        TrackFilter.SetOptions(
+            _allSessions.Select(s => s.Track?.Name ?? UnknownTrackName),
+            selectedTracks);
+        CarFilter.SetOptions(
+            _allSessions.Select(s => s.Car?.Name ?? UnknownCarName),
+            selectedCars);
+    }
+
+    private void FilterOnSelectionChanged(object? sender, EventArgs e)
+    {
+        ApplyFilters();
+    }
+
+    private void ApplyFilters()
+    {
+        var selectedGames = GameFilter.SelectedValues;
+        var selectedTracks = TrackFilter.SelectedValues;
+        var selectedCars = CarFilter.SelectedValues;
+
+        var filteredSessions = _allSessions.Where(session =>
+            MatchesFilter(selectedGames, session.Game.Name) &&
+            MatchesFilter(selectedTracks, session.Track?.Name ?? UnknownTrackName) &&
+            MatchesFilter(selectedCars, session.Car?.Name ?? UnknownCarName));
+
+        Sessions = new ObservableCollection<SessionInfo>(filteredSessions);
+        OnPropertyChanged(nameof(Sessions));
+        OnPropertyChanged(nameof(HasActiveFilters));
+    }
+
+    [RelayCommand]
+    private void ClearAllFilters()
+    {
+        GameFilter.Reset(notify: false);
+        TrackFilter.Reset(notify: false);
+        CarFilter.Reset(notify: false);
+        ApplyFilters();
+    }
+
+    private static bool MatchesFilter(HashSet<string> selectedValues, string value)
+    {
+        return selectedValues.Count == 0 || selectedValues.Contains(value);
     }
 
     [RelayCommand]
@@ -105,9 +179,11 @@ public partial class SessionsViewModel : ViewModelBase
 
         if (confirmDialog.Result)
         {
-            _sessionRepository.DeleteSession(session.FileName);
+            await Task.Run(() => _sessionRepository.DeleteSession(session.Id));
+            _allSessions.Remove(session);
+            RefreshFilterOptions();
+            ApplyFilters();
             OnPropertyChanged(nameof(HasMultipleLapSessions));
-            Sessions.Remove(session);
         }
     }
 }

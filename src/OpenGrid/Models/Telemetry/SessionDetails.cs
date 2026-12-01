@@ -1,6 +1,3 @@
-using System.Collections.Generic;
-using System.Linq;
-
 namespace OpenGrid.Models.Telemetry;
 
 public class SessionDetails
@@ -18,9 +15,22 @@ public class SessionDetails
                 return _laps;
             }
 
-            _laps = Records
+            var lapInfoByNumber = Info.LapInfo.ToDictionary(x => x.Number);
+            var lapRecords = Records
                 .GroupBy(x => x.CurrentLap)
-                .Select(x => new Lap(x.Key, x.ToList()))
+                .OrderBy(x => x.Key)
+                .ToList();
+            var lastLapNumber = lapRecords.Count > 0 ? lapRecords[^1].Key : (int?)null;
+
+            _laps = lapRecords
+                .Select(group =>
+                {
+                    // A lap without a later lap in the session is still in progress, so it cannot be valid.
+                    var isValid = lapInfoByNumber.TryGetValue(group.Key, out var lapInfo)
+                        ? lapInfo.IsValid
+                        : lastLapNumber != group.Key && group.All(x => x.IsValidLap);
+                    return new Lap(group.Key, group.ToList(), isValid);
+                })
                 .OrderBy(x => x.Number)
                 .ToList();
 
