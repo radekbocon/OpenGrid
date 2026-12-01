@@ -15,6 +15,7 @@ public sealed class TelemetryWebSocketBroadcaster : IDisposable
     private TelemetryRecord? _latestSnapshot;
     private CancellationTokenSource? _cts;
     private int? _cachedRedlineRpm;
+    private float? _cachedBrakeBiasOffset;
     private string? _lastCarName;
 
     public TelemetryWebSocketBroadcaster(ICarConfigService carConfigService)
@@ -25,6 +26,7 @@ public sealed class TelemetryWebSocketBroadcaster : IDisposable
             if (car.Name != _lastCarName) return;
             
             _cachedRedlineRpm = car.RedlineRpm;
+            _cachedBrakeBiasOffset = car.BrakeBiasOffset;
         };
     }
 
@@ -77,6 +79,7 @@ public sealed class TelemetryWebSocketBroadcaster : IDisposable
             _lastCarName = carName;
             var profile = _carConfigService.GetByCarName(carName);
             _cachedRedlineRpm = profile?.RedlineRpm;
+            _cachedBrakeBiasOffset = profile?.BrakeBiasOffset;
         }
     }
 
@@ -146,7 +149,11 @@ public sealed class TelemetryWebSocketBroadcaster : IDisposable
             var snapshot = Interlocked.Exchange(ref _latestSnapshot, null);
             if (snapshot is not null)
             {
-                var json = TelemetryJsonSerializer.Serialize(snapshot, _cachedRedlineRpm);
+                var adjustedSnapshot = _cachedBrakeBiasOffset is { } offset
+                    ? snapshot with { BrakeBias = snapshot.BrakeBias + offset }
+                    : snapshot;
+
+                var json = TelemetryJsonSerializer.Serialize(adjustedSnapshot, _cachedRedlineRpm);
                 var bytes = Encoding.UTF8.GetBytes(json);
 
                 WebSocket[] connections;

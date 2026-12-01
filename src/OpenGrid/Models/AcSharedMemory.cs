@@ -100,13 +100,10 @@ public struct AcTireStat
     public float RearLeft;
     public float RearRight;
     
-    public bool IsZero => FrontLeft == 0 && FrontRight == 0 && RearLeft == 0 && RearRight == 0;
-    
     public static implicit operator TireStats(AcTireStat value) =>
         new() { FrontLeft = value.FrontLeft, FrontRight = value.FrontRight, RearLeft = value.RearLeft, RearRight = value.RearRight };
     public static implicit operator AcTireStat(TireStats value) => 
         new() { FrontLeft = value.FrontLeft, FrontRight = value.FrontRight, RearLeft = value.RearLeft, RearRight = value.RearRight };
-    
 }
 
 [StructLayout(LayoutKind.Sequential, Pack = 4)]

@@ -11,6 +11,7 @@ public partial class CarItemViewModel : ViewModelBase
 {
     private readonly CarProfile _car;
     private readonly ICarConfigService _carConfigService;
+    private float _brakeBiasOffset;
 
     public string CarKey => _car.Name;
     
@@ -22,6 +23,17 @@ public partial class CarItemViewModel : ViewModelBase
     [ObservableProperty]
     public partial int RedlineRpm { get; set; }
 
+    public float BrakeBiasOffsetPercentage
+    {
+        get => _brakeBiasOffset * 100;
+        set
+        {
+            SetProperty(ref _brakeBiasOffset, value / 100);
+            _car.BrakeBiasOffset = _brakeBiasOffset;
+            Save();
+        }
+    }
+
     public CarItemViewModel(CarProfile car, ICarConfigService carConfigService)
     {
         _car = car;
@@ -29,6 +41,7 @@ public partial class CarItemViewModel : ViewModelBase
         Name = car.Name;
         MaxRpm = car.MaxRpm;
         RedlineRpm = car.RedlineRpm;
+        _brakeBiasOffset = car.BrakeBiasOffset;
     }
 
     partial void OnMaxRpmChanged(int value)
