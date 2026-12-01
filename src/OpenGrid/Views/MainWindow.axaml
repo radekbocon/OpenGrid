@@ -18,6 +18,7 @@
     <dialogHostAvalonia:DialogHost
         Background="{DynamicResource MaterialCardBackgroundBrush}"
         BlurBackground="True"
+        CloseOnClickAway="False"
         OverlayBackground="#90000000">
         <dialogHostAvalonia:DialogHost.DialogContent>
             <ContentPresenter />

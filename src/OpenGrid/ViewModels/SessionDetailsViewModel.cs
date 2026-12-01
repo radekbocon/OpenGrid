@@ -64,7 +64,7 @@ public partial class SessionDetailsViewModel : ViewModelBase
     {
         if (parameters.Length > 0 && parameters[0] is SessionInfo { LapInfo.Count: > 0 } session)
         {
-            SetSessionDetails(session);
+            SetSessionDetailsAsync(session).FireAndForgetSafe();
         }
         else if (parameters.Length > 0 && parameters[0] is List<LapComparisonItem> comparisonItems)
         {
@@ -72,14 +72,14 @@ public partial class SessionDetailsViewModel : ViewModelBase
         }
     }
 
-    private void SetSessionDetails(SessionInfo session)
+    private async Task SetSessionDetailsAsync(SessionInfo session)
     {
         ShowLapDetails = true;
         ShowCompareWithOtherLaps = true;
         ShowComparisonLegend = false;
         SelectedLaps = [];
 
-        _details = _sessionRepository.LoadSessionDetails(session);
+        _details = await _sessionRepository.LoadSessionDetailsAsync(session);
         Title = $"{_details.Info.Game.Name} - {_details.Info.Car} - {_details.Info.Track}";
         Laps = _details.Laps;
         SelectedLap = Laps.First();
@@ -123,12 +123,13 @@ public partial class SessionDetailsViewModel : ViewModelBase
 
         if (_details.Laps.Count == 1)
         {
-            _sessionRepository.DeleteSession(_details.Info.FileName);
+            await Task.Run(() => _sessionRepository.DeleteSession(_details.Info.Id));
             _navigationService.NavigateTo<SessionsViewModel>();
             return;
         }
 
-        _sessionRepository.DeleteLap(_details, lap.Number);
+        var details = _details;
+        await Task.Run(() => _sessionRepository.DeleteLap(details, lap.Number));
 
         Laps = _details.Laps;
         SelectedLap = Laps.FirstOrDefault();

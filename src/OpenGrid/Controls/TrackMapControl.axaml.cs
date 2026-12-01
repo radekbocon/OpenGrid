@@ -71,7 +71,7 @@ public partial class TrackMapControl : UserControl
 
     private void UpdatePlot()
     {
-        var seriesList = Series.ToList();
+        var seriesList = Series?.ToList() ?? [];
 
         PlotElement.Reset();
 

@@ -1,10 +1,12 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using CommunityToolkit.Mvvm.Input;
 using DialogHostAvalonia;
 using OpenGrid.Controls;
 using OpenGrid.Models.Telemetry;
 using OpenGrid.Services;
 using OpenGrid.Services.SessionPersist;
+using Serilog;
 
 namespace OpenGrid.ViewModels;
 
@@ -105,9 +107,9 @@ public partial class SessionsViewModel : ViewModelBase
 
         if (confirmDialog.Result)
         {
-            _sessionRepository.DeleteSession(session.FileName);
-            OnPropertyChanged(nameof(HasMultipleLapSessions));
+            await Task.Run(() => _sessionRepository.DeleteSession(session.Id));
             Sessions.Remove(session);
+            OnPropertyChanged(nameof(HasMultipleLapSessions));
         }
     }
 }
