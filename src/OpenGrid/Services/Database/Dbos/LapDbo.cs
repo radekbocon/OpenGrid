@@ -1,6 +1,6 @@
-namespace OpenGrid.Services.Database.Entities;
+namespace OpenGrid.Services.Database.Dbos;
 
-public sealed class LapEntity
+public sealed class LapDbo
 {
     public required string SessionId { get; set; }
     public required int Number { get; set; }

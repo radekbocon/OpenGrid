@@ -1,4 +1,5 @@
-using Microsoft.EntityFrameworkCore;
+using Dapper;
+using Microsoft.Data.Sqlite;
 
 namespace OpenGrid.Services.Database;
 
@@ -8,9 +9,9 @@ namespace OpenGrid.Services.Database;
 /// </summary>
 internal static class SessionSchema
 {
-    public static void EnsureCreated(Microsoft.EntityFrameworkCore.DbContext context)
+    public static void EnsureCreated(SqliteConnection connection, SqliteTransaction? transaction = null)
     {
-        context.Database.ExecuteSqlRaw("""
+        connection.Execute("""
             CREATE TABLE IF NOT EXISTS sessions (
                 id              TEXT    NOT NULL PRIMARY KEY,
                 game_app_id     INTEGER NOT NULL,
@@ -18,7 +19,6 @@ internal static class SessionSchema
                 track_name      TEXT    NOT NULL DEFAULT '',
                 session_type    INTEGER NOT NULL,
                 start_time_utc  REAL    NOT NULL,
-                is_finalized    INTEGER NOT NULL DEFAULT 0,
                 created_at_utc  REAL    NOT NULL DEFAULT (unixepoch('subsec'))
             );
 
@@ -96,6 +96,6 @@ internal static class SessionSchema
             CREATE INDEX IF NOT EXISTS idx_samples_session_id
                 ON telemetry_samples(session_id, id);
 
-            """);
+            """, transaction: transaction);
     }
 }

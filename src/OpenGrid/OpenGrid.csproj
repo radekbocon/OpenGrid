@@ -40,7 +40,8 @@
         </PackageReference>
         <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
         <PackageReference Include="CsvHelper" Version="33.1.0" />
-        <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.15" />
+        <PackageReference Include="Dapper" Version="2.1.100" />
+        <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.5" />
         <PackageReference Include="DialogHost.Avalonia" Version="0.12.4" />
 
         <PackageReference Include="Material.Avalonia" Version="3.22.0" />

@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using OpenGrid.Services;
 using OpenGrid.Services.Dashboard;
@@ -30,7 +31,7 @@ public static class ServiceRegistrator
         services.AddSingleton<SessionRepository>();
         services.AddSingleton<IDbMigration>(_ => new ImportCsvSessionsMigration());
         services.AddSingleton(sp => new DbMigrationService(
-            () => new DbContext(Database.CreateConnectionString(Program.AppDataDirectory)),
+            () => new SqliteConnection(Database.CreateConnectionString(Program.AppDataDirectory)),
             sp.GetServices<IDbMigration>()));
         services.AddSingleton<SteamWatcher>();
         services.AddSingleton<SteamGameManager>();

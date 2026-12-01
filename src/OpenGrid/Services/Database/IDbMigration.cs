@@ -1,5 +1,5 @@
+using Microsoft.Data.Sqlite;
 using OpenGrid.Services.Database;
-using DbContext = Microsoft.EntityFrameworkCore.DbContext;
 
 namespace OpenGrid.Services.DbMigration;
 
@@ -13,5 +13,5 @@ public interface IDbMigration
 
     string Description { get; }
 
-    void Apply(DbContext context, IProgress<DbMigrationProgress> progress);
+    void Apply(SqliteConnection connection, SqliteTransaction transaction, IProgress<DbMigrationProgress> progress);
 }

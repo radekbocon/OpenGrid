@@ -1,8 +1,6 @@
-using System.ComponentModel.DataAnnotations;
+namespace OpenGrid.Services.Database.Dbos;
 
-namespace OpenGrid.Services.Database.Entities;
-
-public sealed class TelemetrySampleEntity
+public sealed class TelemetrySampleDbo
 {
     public long Id { get; set; }
     public required string SessionId { get; set; }

@@ -1,6 +1,6 @@
-namespace OpenGrid.Services.Database.Entities;
+namespace OpenGrid.Services.Database.Dbos;
 
-public sealed class SessionEntity
+public sealed class SessionDbo
 {
     public required string Id { get; set; }
     public required int GameAppId { get; set; }
@@ -8,8 +8,6 @@ public sealed class SessionEntity
     public required string TrackName { get; set; }
     public required int SessionType { get; set; }
     public required double StartTimeUtc { get; set; }
-    public int IsFinalized { get; set; }
-    public double CreatedAtUtc { get; set; }
 
-    public List<LapEntity> Laps { get; set; } = [];
+    public List<LapDbo> Laps { get; set; } = [];
 }

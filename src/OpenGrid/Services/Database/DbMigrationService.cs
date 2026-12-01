@@ -1,6 +1,5 @@
-using System.Data;
 using System.Globalization;
-using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.Sqlite;
 using OpenGrid.Services.DbMigration;
 using Serilog;
 
@@ -13,17 +12,17 @@ namespace OpenGrid.Services.Database;
 /// </summary>
 public sealed class DbMigrationService
 {
-    private readonly Func<Microsoft.EntityFrameworkCore.DbContext> _contextFactory;
+    private readonly Func<SqliteConnection> _connectionFactory;
     private readonly IReadOnlyList<IDbMigration> _migrations;
     private readonly SemaphoreSlim _migrationGate = new(1, 1);
     private bool _migrationsCompleted;
 
-    public DbMigrationService(Func<Microsoft.EntityFrameworkCore.DbContext> contextFactory, IEnumerable<IDbMigration> migrations)
+    public DbMigrationService(Func<SqliteConnection> connectionFactory, IEnumerable<IDbMigration> migrations)
     {
-        ArgumentNullException.ThrowIfNull(contextFactory);
+        ArgumentNullException.ThrowIfNull(connectionFactory);
         ArgumentNullException.ThrowIfNull(migrations);
 
-        _contextFactory = contextFactory;
+        _connectionFactory = connectionFactory;
         _migrations = migrations.OrderBy(x => x.Version).ToArray();
         ValidateMigrations(_migrations);
     }
@@ -37,8 +36,9 @@ public sealed class DbMigrationService
     {
         get
         {
-            using var context = _contextFactory();
-            return GetCurrentVersion(context) < TargetVersion;
+            using var connection = _connectionFactory();
+            connection.Open();
+            return GetCurrentVersion(connection) < TargetVersion;
         }
     }
 
@@ -72,22 +72,15 @@ public sealed class DbMigrationService
 
     private void Migrate(IProgress<DbMigrationProgress>? progress)
     {
-        using var context = _contextFactory();
-        context.Database.OpenConnection();
-        try
-        {
-            Migrate(context, progress);
-        }
-        finally
-        {
-            context.Database.CloseConnection();
-        }
+        using var connection = _connectionFactory();
+        connection.Open();
+        Migrate(connection, progress);
     }
 
-    private void Migrate(Microsoft.EntityFrameworkCore.DbContext context, IProgress<DbMigrationProgress>? progress)
+    private void Migrate(SqliteConnection connection, IProgress<DbMigrationProgress>? progress)
     {
         var reporter = progress ?? NullProgress.Instance;
-        var currentVersion = GetCurrentVersion(context);
+        var currentVersion = GetCurrentVersion(connection);
         if (currentVersion > TargetVersion)
         {
             Log.Warning(
@@ -114,7 +107,7 @@ public sealed class DbMigrationService
                 $"Applying {migration.Description}...",
                 migration.Description));
 
-            using var transaction = context.Database.BeginTransaction();
+            using var transaction = connection.BeginTransaction();
             try
             {
                 Log.Information(
@@ -122,8 +115,8 @@ public sealed class DbMigrationService
                     migration.Version,
                     migration.Description);
 
-                migration.Apply(context, new MigrationProgressScope(index, pending.Length, reporter, migration.Description));
-                SetCurrentVersion(context, migration.Version);
+                migration.Apply(connection, (SqliteTransaction)transaction, new MigrationProgressScope(index, pending.Length, reporter, migration.Description));
+                SetCurrentVersion(connection, (SqliteTransaction)transaction, migration.Version);
                 transaction.Commit();
 
                 Log.Information("Applied database migration {Version}", migration.Version);
@@ -140,36 +133,19 @@ public sealed class DbMigrationService
         }
     }
 
-    private static int GetCurrentVersion(Microsoft.EntityFrameworkCore.DbContext context)
+    private static int GetCurrentVersion(SqliteConnection connection)
     {
-        var connection = context.Database.GetDbConnection();
-        var openedHere = connection.State != ConnectionState.Open;
-        if (openedHere)
-        {
-            connection.Open();
-        }
-
-        try
-        {
-            using var command = connection.CreateCommand();
-            command.CommandText = "PRAGMA user_version;";
-            var value = command.ExecuteScalar();
-            return value is null ? 0 : Convert.ToInt32(value, CultureInfo.InvariantCulture);
-        }
-        finally
-        {
-            if (openedHere)
-            {
-                connection.Close();
-            }
-        }
+        using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA user_version;";
+        var value = command.ExecuteScalar();
+        return value is null ? 0 : Convert.ToInt32(value, CultureInfo.InvariantCulture);
     }
 
-    private static void SetCurrentVersion(Microsoft.EntityFrameworkCore.DbContext context, int version)
+    private static void SetCurrentVersion(SqliteConnection connection, SqliteTransaction transaction, int version)
     {
         // PRAGMA values cannot be parameterized; version is an int validated by ValidateMigrations.
-        var connection = context.Database.GetDbConnection();
         using var command = connection.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = $"PRAGMA user_version = {version};";
         command.ExecuteNonQuery();
     }

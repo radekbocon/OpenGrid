@@ -1,13 +1,40 @@
 using System.Numerics;
-using Microsoft.EntityFrameworkCore;
+using Dapper;
+using Microsoft.Data.Sqlite;
 using OpenGrid.Models;
 using OpenGrid.Models.Telemetry;
-using OpenGrid.Services.Database.Entities;
+using OpenGrid.Services.Database.Dbos;
 
 namespace OpenGrid.Services.Database;
 
 public sealed class Database : IDisposable
 {
+    private const int SampleBatchSize = 500;
+    private const string InsertSampleSql = """
+        INSERT INTO telemetry_samples (
+            session_id, timestamp_utc, current_lap,
+            speed_kmh, gas, brake, clutch, steer_angle, fuel, current_gear, engine_rpm, max_rpm,
+            tire_temp_fl, tire_temp_fr, tire_temp_rl, tire_temp_rr,
+            tire_pressure_fl, tire_pressure_fr, tire_pressure_rl, tire_pressure_rr,
+            lap_time_seconds, distance, delta_lap_time_seconds, is_delta_positive,
+            abs_setting, tc1_setting, tc2_setting, position, engine_map, brake_bias, is_valid_lap,
+            sector_index, last_sector_time_seconds, pos_x, pos_y, pos_z, g_force_lat, g_force_lon
+        ) VALUES (
+            @SessionId, @TimestampUtc, @CurrentLap,
+            @SpeedKmh, @Gas, @Brake, @Clutch, @SteerAngle, @Fuel, @CurrentGear, @EngineRpm, @MaxRpm,
+            @TireTempFl, @TireTempFr, @TireTempRl, @TireTempRr,
+            @TirePressureFl, @TirePressureFr, @TirePressureRl, @TirePressureRr,
+            @LapTimeSeconds, @Distance, @DeltaLapTimeSeconds, @IsDeltaPositive,
+            @AbsSetting, @Tc1Setting, @Tc2Setting, @Position, @EngineMap, @BrakeBias, @IsValidLap,
+            @SectorIndex, @LastSectorTimeSeconds, @PosX, @PosY, @PosZ, @GForceLat, @GForceLon
+        );
+        """;
+
+    static Database()
+    {
+        DefaultTypeMap.MatchNamesWithUnderscores = true;
+    }
+
     private readonly string _connectionString;
 
     public Database(string folder)
@@ -24,45 +51,33 @@ public sealed class Database : IDisposable
 
     private void Initialize()
     {
-        using var context = CreateContext();
-        context.Database.OpenConnection();
-        try
-        {
-            context.Database.ExecuteSqlRaw("""
-                PRAGMA journal_mode = WAL;
-                PRAGMA foreign_keys = ON;
-                PRAGMA busy_timeout = 5000;
-                """);
+        using var connection = OpenConnection();
+        connection.Execute("""
+            PRAGMA journal_mode = WAL;
+            PRAGMA foreign_keys = ON;
+            PRAGMA busy_timeout = 5000;
+            """);
 
-            // Bootstrap the baseline schema so the database is usable before migrations run.
-            SessionSchema.EnsureCreated(context);
-
-            // Warmup before first query run
-            _ = context.Sessions
-                .AsNoTracking()
-                .Include(x => x.Laps)
-                .FirstOrDefault();
-        }
-        finally
-        {
-            context.Database.CloseConnection();
-        }
+        // Bootstrap the baseline schema so the database is usable before migrations run.
+        SessionSchema.EnsureCreated(connection);
     }
 
     public void InsertSession(SessionInfo info)
     {
-        using var context = CreateContext();
-        context.Sessions.Add(new SessionEntity
-        {
-            Id = info.Id.ToString(),
-            GameAppId = info.Game.AppId,
-            CarName = info.Car?.Name ?? string.Empty,
-            TrackName = info.Track?.Name ?? string.Empty,
-            SessionType = (int)info.Type,
-            StartTimeUtc = ToUnixSeconds(info.StartTime),
-            IsFinalized = 0
-        });
-        context.SaveChanges();
+        using var connection = OpenConnection();
+        connection.Execute("""
+            INSERT INTO sessions (id, game_app_id, car_name, track_name, session_type, start_time_utc)
+            VALUES (@Id, @GameAppId, @CarName, @TrackName, @SessionType, @StartTimeUtc);
+            """,
+            new SessionDbo
+            {
+                Id = info.Id.ToString(),
+                GameAppId = info.Game.AppId,
+                CarName = info.Car?.Name ?? string.Empty,
+                TrackName = info.Track?.Name ?? string.Empty,
+                SessionType = (int)info.Type,
+                StartTimeUtc = ToUnixSeconds(info.StartTime),
+            });
     }
 
     public void SaveSamples(Guid sessionId, IReadOnlyList<TelemetryRecord> records)
@@ -72,59 +87,39 @@ public sealed class Database : IDisposable
             return;
         }
 
-        using var context = CreateContext();
-        context.ChangeTracker.AutoDetectChangesEnabled = false;
-
-        var sessionIdText = sessionId.ToString();
-        const int chunkSize = 500;
-        for (var i = 0; i < records.Count; i += chunkSize)
-        {
-            var chunk = records.Skip(i).Take(chunkSize);
-            foreach (var record in chunk)
-            {
-                context.TelemetrySamples.Add(ToSampleEntity(sessionIdText, record));
-            }
-
-            context.SaveChanges();
-            context.ChangeTracker.Clear();
-        }
+        using var connection = OpenConnection();
+        using var transaction = connection.BeginTransaction();
+        InsertSamples(connection, transaction, sessionId.ToString(), records);
+        transaction.Commit();
     }
 
     public void FinalizeSession(Guid sessionId, IReadOnlyList<TelemetryRecord> keptRecords, IReadOnlyList<LapInfo> laps)
     {
-        using var context = CreateContext();
-        using var transaction = context.Database.BeginTransaction();
+        using var connection = OpenConnection();
+        using var transaction = connection.BeginTransaction();
 
         var id = sessionId.ToString();
-        context.TelemetrySamples.Where(x => x.SessionId == id).ExecuteDelete();
-        context.Laps.Where(x => x.SessionId == id).ExecuteDelete();
+        connection.Execute("DELETE FROM telemetry_samples WHERE session_id = @id;", new { id }, transaction);
+        connection.Execute("DELETE FROM laps WHERE session_id = @id;", new { id }, transaction);
 
-        context.ChangeTracker.AutoDetectChangesEnabled = false;
-        const int chunkSize = 500;
-        for (var i = 0; i < keptRecords.Count; i += chunkSize)
+        InsertSamples(connection, transaction, id, keptRecords);
+
+        if (laps.Count > 0)
         {
-            foreach (var record in keptRecords.Skip(i).Take(chunkSize))
-            {
-                context.TelemetrySamples.Add(ToSampleEntity(id, record));
-            }
-
-            context.SaveChanges();
-            context.ChangeTracker.Clear();
+            connection.Execute("""
+                INSERT INTO laps (session_id, number, time_seconds, is_valid)
+                VALUES (@SessionId, @Number, @TimeSeconds, @IsValid);
+                """,
+                laps.Select(lap => new LapDbo
+                {
+                    SessionId = id,
+                    Number = lap.Number,
+                    TimeSeconds = lap.Time.TotalSeconds,
+                    IsValid = lap.IsValid ? 1 : 0
+                }),
+                transaction);
         }
 
-        foreach (var lap in laps)
-        {
-            context.Laps.Add(new LapEntity
-            {
-                SessionId = id,
-                Number = lap.Number,
-                TimeSeconds = lap.Time.TotalSeconds,
-                IsValid = lap.IsValid ? 1 : 0
-            });
-        }
-
-        context.Sessions.Where(x => x.Id == id).ExecuteUpdate(s => s.SetProperty(x => x.IsFinalized, 1));
-        context.SaveChanges();
         transaction.Commit();
     }
 
@@ -135,12 +130,19 @@ public sealed class Database : IDisposable
 
     public List<SessionInfo> LoadSessions()
     {
-        using var context = CreateContext();
-        var entities = context.Sessions
-            .AsNoTracking()
-            .Include(x => x.Laps)
-            .OrderByDescending(x => x.StartTimeUtc)
-            .ToList();
+        using var connection = OpenConnection();
+        var entities = connection.Query<SessionDbo>(
+                "SELECT * FROM sessions ORDER BY start_time_utc DESC;")
+            .AsList();
+
+        var sessionIds = entities.Select(x => x.Id).ToArray();
+        var lapsBySession = sessionIds.Length == 0
+            ? new Dictionary<string, List<LapDbo>>()
+            : connection.Query<LapDbo>(
+                    "SELECT * FROM laps WHERE session_id IN @sessionIds ORDER BY session_id, number;",
+                    new { sessionIds })
+                .GroupBy(x => x.SessionId)
+                .ToDictionary(g => g.Key, g => g.AsList());
 
         var sessions = new List<SessionInfo>(entities.Count);
         foreach (var entity in entities)
@@ -151,11 +153,14 @@ public sealed class Database : IDisposable
                 continue;
             }
 
-            info.LapInfo = entity.Laps
-                .OrderBy(x => x.Number)
-                .Select(x => new LapInfo(x.Number, TimeSpan.FromSeconds(x.TimeSeconds), x.IsValid != 0))
-                .ToList();
-            info.LapInfo.MinBy(x => x.Time)?.IsFastest = true;
+            if (lapsBySession.TryGetValue(entity.Id, out var laps))
+            {
+                info.LapInfo = laps
+                    .Select(x => new LapInfo(x.Number, TimeSpan.FromSeconds(x.TimeSeconds), x.IsValid != 0))
+                    .ToList();
+                info.LapInfo.MinBy(x => x.Time)?.IsFastest = true;
+            }
+
             sessions.Add(info);
         }
 
@@ -164,13 +169,11 @@ public sealed class Database : IDisposable
 
     public SessionDetails LoadSessionDetails(SessionInfo session)
     {
-        using var context = CreateContext();
+        using var connection = OpenConnection();
         var sessionId = session.Id.ToString();
-        var samples = context.TelemetrySamples
-            .AsNoTracking()
-            .Where(x => x.SessionId == sessionId)
-            .OrderBy(x => x.Id)
-            .ToList();
+        var samples = connection.Query<TelemetrySampleDbo>(
+            "SELECT * FROM telemetry_samples WHERE session_id = @sessionId ORDER BY id;",
+            new { sessionId }).AsList();
 
         var records = new List<TelemetryRecord>(samples.Count);
         foreach (var sample in samples)
@@ -183,34 +186,48 @@ public sealed class Database : IDisposable
 
     public void DeleteSession(Guid sessionId)
     {
-        using var context = CreateContext();
+        using var connection = OpenConnection();
         var id = sessionId.ToString();
-        context.TelemetrySamples.Where(x => x.SessionId == id).ExecuteDelete();
-        context.Laps.Where(x => x.SessionId == id).ExecuteDelete();
-        context.Sessions.Where(x => x.Id == id).ExecuteDelete();
+        connection.Execute("DELETE FROM telemetry_samples WHERE session_id = @id;", new { id });
+        connection.Execute("DELETE FROM laps WHERE session_id = @id;", new { id });
+        connection.Execute("DELETE FROM sessions WHERE id = @id;", new { id });
     }
 
     public void DeleteLap(Guid sessionId, int lapNumber)
     {
-        using var context = CreateContext();
+        using var connection = OpenConnection();
         var id = sessionId.ToString();
-        context.TelemetrySamples
-            .Where(x => x.SessionId == id && x.CurrentLap == lapNumber)
-            .ExecuteDelete();
-        context.Laps
-            .Where(x => x.SessionId == id && x.Number == lapNumber)
-            .ExecuteDelete();
+        connection.Execute(
+            "DELETE FROM telemetry_samples WHERE session_id = @id AND current_lap = @lapNumber;",
+            new { id, lapNumber });
+        connection.Execute(
+            "DELETE FROM laps WHERE session_id = @id AND number = @lapNumber;",
+            new { id, lapNumber });
     }
 
     public void Dispose()
     {
     }
 
-    private DbContext CreateContext() => new(_connectionString);
-
-    private static TelemetrySampleEntity ToSampleEntity(string sessionId, TelemetryRecord r)
+    private SqliteConnection OpenConnection()
     {
-        return new TelemetrySampleEntity
+        var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+        return connection;
+    }
+
+    private static void InsertSamples(SqliteConnection connection, SqliteTransaction transaction, string sessionId, IReadOnlyList<TelemetryRecord> records)
+    {
+        for (var i = 0; i < records.Count; i += SampleBatchSize)
+        {
+            var chunk = records.Skip(i).Take(SampleBatchSize).Select(r => ToSampleEntity(sessionId, r));
+            connection.Execute(InsertSampleSql, chunk, transaction);
+        }
+    }
+
+    private static TelemetrySampleDbo ToSampleEntity(string sessionId, TelemetryRecord r)
+    {
+        return new TelemetrySampleDbo
         {
             SessionId = sessionId,
             TimestampUtc = ToUnixSeconds(r.Timestamp),
@@ -253,14 +270,14 @@ public sealed class Database : IDisposable
         };
     }
 
-    private static SessionInfo? ToSessionInfo(SessionEntity entity)
+    private static SessionInfo? ToSessionInfo(SessionDbo dbo)
     {
-        if (!Guid.TryParse(entity.Id, out var id))
+        if (!Guid.TryParse(dbo.Id, out var id))
         {
             return null;
         }
 
-        var game = SteamGame.GetByAppId(entity.GameAppId);
+        var game = SteamGame.GetByAppId(dbo.GameAppId);
         if (game is null)
         {
             return null;
@@ -269,13 +286,13 @@ public sealed class Database : IDisposable
         return new SessionInfo(
             id,
             game,
-            (SessionType)entity.SessionType,
-            Car.Create(entity.CarName),
-            Track.Create(entity.TrackName),
-            FromUnixSeconds(entity.StartTimeUtc));
+            (SessionType)dbo.SessionType,
+            Car.Create(dbo.CarName),
+            Track.Create(dbo.TrackName),
+            FromUnixSeconds(dbo.StartTimeUtc));
     }
 
-    private static TelemetryRecord ToTelemetryRecord(TelemetrySampleEntity s)
+    private static TelemetryRecord ToTelemetryRecord(TelemetrySampleDbo s)
     {
         return new TelemetryRecord
         {

@@ -2,8 +2,9 @@ using System.Globalization;
 using CsvHelper;
 using CsvHelper.Configuration;
 using CsvHelper.TypeConversion;
-using Microsoft.EntityFrameworkCore;
-using OpenGrid.Services.Database.Entities;
+using Dapper;
+using Microsoft.Data.Sqlite;
+using OpenGrid.Services.Database.Dbos;
 using OpenGrid.Services.Database.Migrations.LegacyCsv;
 using OpenGrid.Services.DbMigration;
 using Serilog;
@@ -18,13 +19,32 @@ public sealed class ImportCsvSessionsMigration : IDbMigration
 {
     public const int MigrationVersion = 1;
     private const int BatchSize = 500;
+    private const string InsertSampleSql = """
+        INSERT INTO telemetry_samples (
+            session_id, timestamp_utc, current_lap,
+            speed_kmh, gas, brake, clutch, steer_angle, fuel, current_gear, engine_rpm, max_rpm,
+            tire_temp_fl, tire_temp_fr, tire_temp_rl, tire_temp_rr,
+            tire_pressure_fl, tire_pressure_fr, tire_pressure_rl, tire_pressure_rr,
+            lap_time_seconds, distance, delta_lap_time_seconds, is_delta_positive,
+            abs_setting, tc1_setting, tc2_setting, position, engine_map, brake_bias, is_valid_lap,
+            sector_index, last_sector_time_seconds, pos_x, pos_y, pos_z, g_force_lat, g_force_lon
+        ) VALUES (
+            @SessionId, @TimestampUtc, @CurrentLap,
+            @SpeedKmh, @Gas, @Brake, @Clutch, @SteerAngle, @Fuel, @CurrentGear, @EngineRpm, @MaxRpm,
+            @TireTempFl, @TireTempFr, @TireTempRl, @TireTempRr,
+            @TirePressureFl, @TirePressureFr, @TirePressureRl, @TirePressureRr,
+            @LapTimeSeconds, @Distance, @DeltaLapTimeSeconds, @IsDeltaPositive,
+            @AbsSetting, @Tc1Setting, @Tc2Setting, @Position, @EngineMap, @BrakeBias, @IsValidLap,
+            @SectorIndex, @LastSectorTimeSeconds, @PosX, @PosY, @PosZ, @GForceLat, @GForceLon
+        );
+        """;
 
     private static readonly CsvConfiguration CsvConfig = new(CultureInfo.InvariantCulture)
     {
         HasHeaderRecord = true,
         IgnoreBlankLines = false,
         MissingFieldFound = null,
-        HeaderValidated = null
+        HeaderValidated = null,
     };
 
     private readonly string _csvFolder;
@@ -38,12 +58,9 @@ public sealed class ImportCsvSessionsMigration : IDbMigration
 
     public string Description => "Import legacy CSV sessions into SQLite";
 
-    public void Apply(Microsoft.EntityFrameworkCore.DbContext context, IProgress<DbMigrationProgress> progress)
+    public void Apply(SqliteConnection connection, SqliteTransaction transaction, IProgress<DbMigrationProgress> progress)
     {
-        var db = (DbContext)context;
-
-        // Databases stamped by earlier builds may be missing indexes or tables if startup was interrupted.
-        SessionSchema.EnsureCreated(db);
+        SessionSchema.EnsureCreated(connection, transaction);
 
         if (!Directory.Exists(_csvFolder))
         {
@@ -67,34 +84,22 @@ public sealed class ImportCsvSessionsMigration : IDbMigration
                 $"Importing legacy session {index + 1} of {files.Length}"));
 
             var file = files[index];
-            var transaction = db.Database.CurrentTransaction;
-            var savepoint = transaction is null ? null : $"csv_import_{index}";
-            if (transaction is not null && savepoint is not null)
-            {
-                transaction.CreateSavepoint(savepoint);
-            }
+            var savepoint = $"csv_import_{index}";
+            transaction.Save(savepoint);
 
             try
             {
-                if (ImportFile(db, file))
+                if (ImportFile(connection, transaction, file))
                 {
                     imported++;
                 }
 
-                if (transaction is not null && savepoint is not null)
-                {
-                    transaction.ReleaseSavepoint(savepoint);
-                }
+                transaction.Release(savepoint);
             }
-            catch (DbUpdateException e)
+            catch (SqliteException e)
             {
                 // A single bad legacy file must not block the application from starting.
-                if (transaction is not null && savepoint is not null)
-                {
-                    transaction.RollbackToSavepoint(savepoint);
-                }
-
-                db.ChangeTracker.Clear();
+                transaction.Rollback(savepoint);
                 Log.Warning(e, "Failed to import legacy session file {File}; skipping it", file);
             }
         }
@@ -107,7 +112,7 @@ public sealed class ImportCsvSessionsMigration : IDbMigration
             _csvFolder);
     }
 
-    private bool ImportFile(DbContext context, string filePath)
+    private bool ImportFile(SqliteConnection connection, SqliteTransaction transaction, string filePath)
     {
         SessionMetaRow? meta;
         List<LapInfoRow> laps;
@@ -136,46 +141,51 @@ public sealed class ImportCsvSessionsMigration : IDbMigration
         }
 
         var sessionIdText = sessionId.ToString();
-        if (context.Sessions.Any(x => x.Id == sessionIdText))
+        var exists = connection.ExecuteScalar<int>(
+            "SELECT 1 FROM sessions WHERE id = @Id LIMIT 1;",
+            new { Id = sessionIdText },
+            transaction);
+        if (exists == 1)
         {
             Log.Information("Session {Session} from {File} is already in the database; skipping it", sessionId, filePath);
             return false;
         }
 
-        context.Sessions.Add(new SessionEntity
-        {
-            Id = sessionIdText,
-            GameAppId = meta.GameAppId,
-            CarName = meta.CarKey,
-            TrackName = meta.TrackKey,
-            SessionType = meta.SessionType,
-            StartTimeUtc = meta.StartTime,
-            // An unfinished CSV has no lap section rows; keep it as a non-finalized session.
-            IsFinalized = laps.Count > 0 ? 1 : 0
-        });
-
-        foreach (var lap in laps)
-        {
-            context.Laps.Add(new LapEntity
+        connection.Execute("""
+            INSERT INTO sessions (id, game_app_id, car_name, track_name, session_type, start_time_utc)
+            VALUES (@Id, @GameAppId, @CarName, @TrackName, @SessionType, @StartTimeUtc);
+            """,
+            new SessionDbo
             {
-                SessionId = sessionIdText,
-                Number = lap.Number,
-                TimeSeconds = lap.Time,
-                IsValid = lap.IsValid ? 1 : 0
-            });
-        }
+                Id = sessionIdText,
+                GameAppId = meta.GameAppId,
+                CarName = meta.CarKey,
+                TrackName = meta.TrackKey,
+                SessionType = meta.SessionType,
+                StartTimeUtc = meta.StartTime,
+            },
+            transaction);
 
-        context.SaveChanges();
+        if (laps.Count > 0)
+        {
+            connection.Execute("""
+                INSERT INTO laps (session_id, number, time_seconds, is_valid)
+                VALUES (@SessionId, @Number, @TimeSeconds, @IsValid);
+                """,
+                laps.Select(lap => new LapDbo
+                {
+                    SessionId = sessionIdText,
+                    Number = lap.Number,
+                    TimeSeconds = lap.Time,
+                    IsValid = lap.IsValid ? 1 : 0
+                }),
+                transaction);
+        }
 
         for (var index = 0; index < samples.Count; index += BatchSize)
         {
-            foreach (var sample in samples.Skip(index).Take(BatchSize))
-            {
-                context.TelemetrySamples.Add(ToSampleEntity(sessionIdText, sample));
-            }
-
-            context.SaveChanges();
-            context.ChangeTracker.Clear();
+            var batch = samples.Skip(index).Take(BatchSize).Select(sample => ToSampleEntity(sessionIdText, sample));
+            connection.Execute(InsertSampleSql, batch, transaction);
         }
 
         Log.Information(
@@ -245,9 +255,9 @@ public sealed class ImportCsvSessionsMigration : IDbMigration
         return (meta, laps, samples);
     }
 
-    private static TelemetrySampleEntity ToSampleEntity(string sessionId, TelemetryCsvRow row)
+    private static TelemetrySampleDbo ToSampleEntity(string sessionId, TelemetryCsvRow row)
     {
-        return new TelemetrySampleEntity
+        return new TelemetrySampleDbo
         {
             SessionId = sessionId,
             TimestampUtc = row.Timestamp,
