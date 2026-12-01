@@ -79,7 +79,7 @@ public class AcTelemetryClient : ITelemetryClient
                 Clutch = physicsData.Value.Clutch,
                 CurrentGear = (Gear)physicsData.Value.Gear,
                 EngineRpm = physicsData.Value.Rpms,
-                TireTemperatures = physicsData.Value.TyreTemp,
+                TireTemperatures = physicsData.Value.TyreTemp.IsZero ? physicsData.Value.TyreTempM : physicsData.Value.TyreTemp,
                 WheelSpeeds = WheelSlipCalculator.ToWheelSpeeds(physicsData.Value.WheelAngularSpeed, staticData.Value.TyreRadius),
                 LapTime = TimeSpan.FromMilliseconds(graphicsData.Value.CurrentTime),
                 Distance = graphicsData.Value.DistanceTraveled,
@@ -95,7 +95,8 @@ public class AcTelemetryClient : ITelemetryClient
                 DeltaLapTime = TimeSpan.FromMilliseconds(graphicsData.Value.DeltaLapTime),
                 Position = graphicsData.Value.Position,
                 EngineMap = graphicsData.Value.EngineMap + 1,
-                BrakeBias = physicsData.Value.BrakeBias,
+                // ACC car keys are unique, so the per-car correction can be applied from the shared AC client.
+                BrakeBias = physicsData.Value.BrakeBias + AccBrakeBiasCorrections.GetCorrection(staticData.Value.CarModel),
                 IsDeltaPositive = graphicsData.Value.IsDeltaPositive == 1,
                 IsValidLap = graphicsData.Value.IsValidLap == 1,
                 SectorIndex = graphicsData.Value.CurrentSectorIndex,
