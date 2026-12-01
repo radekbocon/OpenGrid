@@ -16,17 +16,16 @@ Includes and launches shared memory bridge inside games proton prefix.
 
 - Launch game and connect to telemetry in one click
 - Show live dashboards on the phone, tablet or host machine
-- Save sessions in to .csv files, show and compare laps on the charts
+- Record sessions, view and compare laps on the charts
 - Basic bass shaker support (more effects are coming)
-- Presets page with Bass Shakers and LEDs tabs
-- Save bass shaker and LED presets, then assign a default preset per device
-- Override the default preset for specific games, cars, or a game + car combination
+- RPM LEDs for Moza wheels - tested with r9 + CS V2P
+- Create Bass Shaker and LEDs presets for specific games, cars, or a game + car combination
 - Tray icon
 - Color themes
 - Few configuration options such as:
   - Automatically connect to the game's telemetry when started
   - Automatically record sessions
-  - Automatically launch dashboards on prefered display
+  - Automatically launch dashboards on preferred display
 
 ### Screenshots
 
@@ -70,6 +69,6 @@ Feel free to open issues for any feature requests or bugs.
 
 - Map more data
 - Support and test more games
-- Improve sesion analysis screen
+- Improve session analysis screen
 - Add devices support
 - much more!
