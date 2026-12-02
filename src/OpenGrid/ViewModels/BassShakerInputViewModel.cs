@@ -24,6 +24,9 @@ public partial class BassShakerInputViewModel : ViewModelBase
     public partial bool IsEnabled { get; set; }
 
     [ObservableProperty]
+    public partial bool IsExpanded { get; set; }
+
+    [ObservableProperty]
     public partial double Volume { get; set; }
 
     [ObservableProperty]

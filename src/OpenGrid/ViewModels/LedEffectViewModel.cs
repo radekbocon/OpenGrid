@@ -24,6 +24,9 @@ public abstract partial class LedEffectViewModel : ViewModelBase
     [ObservableProperty]
     public partial bool IsEnabled { get; set; }
 
+    [ObservableProperty]
+    public partial bool IsExpanded { get; set; }
+
     protected LedEffectViewModel(
         LedEffectSettings settings,
         Action onChanged,

@@ -33,7 +33,10 @@
             <ItemsControl ItemsSource="{Binding Effects}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:LedEffectViewModel">
-                        <Expander Margin="2,8" Background="{DynamicResource MaterialTextFieldBoxBackgroundBrush}">
+                        <Expander
+                            Margin="2,8"
+                            Background="{DynamicResource MaterialTextFieldBoxBackgroundBrush}"
+                            IsExpanded="{Binding IsExpanded, Mode=TwoWay}">
                             <Expander.Header>
                                 <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                                     <TextBlock

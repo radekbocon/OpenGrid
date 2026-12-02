@@ -53,6 +53,11 @@ public sealed partial class LedConfigurationViewModel : ViewModelBase, INotifyDa
             Effects.Add(CreateEffectViewModel(effect));
         }
 
+        if (Effects.Count > 0)
+        {
+            Effects[0].IsExpanded = true;
+        }
+
         _isLoading = false;
     }
 
