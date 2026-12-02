@@ -40,6 +40,11 @@ public partial class BassShakerConfigurationViewModel : ViewModelBase
             }
         }
 
+        if (BassShakerInputs.Count > 0)
+        {
+            BassShakerInputs[0].IsExpanded = true;
+        }
+
         Volume = configuration.Volume * 100;
         RefreshAvailableTelemetryInputs();
         _isLoading = false;
