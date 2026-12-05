@@ -129,6 +129,8 @@ public class AcEvoTelemetryClient : ITelemetryClient
                                graphicsData.Value.GlobalFlag == AcEvoFlagType.BlueFlag,
                 IsYellowFlagOn = graphicsData.Value.Flag == AcEvoFlagType.YellowFlag ||
                                  graphicsData.Value.GlobalFlag == AcEvoFlagType.YellowFlag,
+                IsAbsActive = physicsData.Value.Abs > 0,
+                IsTcActive = physicsData.Value.Tc > 0,
             };
             
             return snapshot;

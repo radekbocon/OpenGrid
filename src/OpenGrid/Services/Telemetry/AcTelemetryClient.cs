@@ -111,6 +111,8 @@ public class AcTelemetryClient : ITelemetryClient
                                  graphicsData.Value.GlobalYellow1 != 0 ||
                                  graphicsData.Value.GlobalYellow2 != 0 ||
                                  graphicsData.Value.GlobalYellow3 != 0,
+                IsAbsActive = physicsData.Value.Abs > 0,
+                IsTcActive = physicsData.Value.TC > 0,
             };
             
             return snapshot;

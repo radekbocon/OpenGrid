@@ -49,6 +49,8 @@ public record TelemetryRecord
     public bool IsPitLimiterOn { get; init; }
     public bool IsBlueFlagOn { get; init; }
     public bool IsYellowFlagOn { get; init; }
+    public bool IsAbsActive { get; init; }
+    public bool IsTcActive { get; init; }
 }
 
 public enum SessionType

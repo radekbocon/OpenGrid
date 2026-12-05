@@ -227,6 +227,18 @@ public sealed class LedPresetService : ILedPresetService
                 StaticFlicker = dto.StaticFlicker,
                 StaticFlickerMs = dto.StaticFlickerMs,
             },
+            LedEffectType.AbsActive => new AbsActiveLedEffect
+            {
+                StaticLeds = ParseColors(dto.StaticLeds),
+                StaticFlicker = dto.StaticFlicker,
+                StaticFlickerMs = dto.StaticFlickerMs,
+            },
+            LedEffectType.TcActive => new TcActiveLedEffect
+            {
+                StaticLeds = ParseColors(dto.StaticLeds),
+                StaticFlicker = dto.StaticFlicker,
+                StaticFlickerMs = dto.StaticFlickerMs,
+            },
             _ => null!,
         };
 

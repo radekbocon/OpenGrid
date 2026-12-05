@@ -122,6 +122,8 @@ public class DebugTelemetryClient : ITelemetryClient
                 50f + (float)Math.Cos(_tick * 0.03f) * 30f,
                 100f + (float)Math.Cos(_tick * 0.05f) * 50f),
             IsPitLimiterOn = 100f + (float)Math.Cos(_tick * 0.05f) * 50f > 140,
+            IsAbsActive = abs > 0.2f,
+            IsTcActive = tc > 0.6f,
         };
 
         return snapshot;

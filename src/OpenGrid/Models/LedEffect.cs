@@ -10,6 +10,8 @@ public enum LedEffectType
     PitLimiter,
     BlueFlag,
     YellowFlag,
+    AbsActive,
+    TcActive,
 }
 
 public static class LedEffectTypeExtensions
@@ -21,6 +23,8 @@ public static class LedEffectTypeExtensions
         LedEffectType.PitLimiter => "Speed Limiter",
         LedEffectType.BlueFlag => "Blue Flag",
         LedEffectType.YellowFlag => "Yellow Flag",
+        LedEffectType.AbsActive => "ABS Active",
+        LedEffectType.TcActive => "TC Active",
         _ => type.ToString(),
     };
 }
@@ -74,6 +78,18 @@ public abstract class LedEffect
             StaticFlickerMs = RpmLedSegment.DefaultFlickerMs,
         },
         LedEffectType.YellowFlag => new YellowFlagLedEffect
+        {
+            StaticLeds = Enumerable.Repeat(LedColorPalette.Amber, Math.Max(1, ledCount)).ToList(),
+            StaticFlicker = true,
+            StaticFlickerMs = RpmLedSegment.DefaultFlickerMs,
+        },
+        LedEffectType.AbsActive => new AbsActiveLedEffect
+        {
+            StaticLeds = Enumerable.Repeat(LedColorPalette.Red, Math.Max(1, ledCount)).ToList(),
+            StaticFlicker = true,
+            StaticFlickerMs = RpmLedSegment.DefaultFlickerMs,
+        },
+        LedEffectType.TcActive => new TcActiveLedEffect
         {
             StaticLeds = Enumerable.Repeat(LedColorPalette.Amber, Math.Max(1, ledCount)).ToList(),
             StaticFlicker = true,
@@ -349,4 +365,22 @@ public sealed class YellowFlagLedEffect : StaticLedTriggerEffect
     public override LedEffect Clone() => CopySettingsTo(new YellowFlagLedEffect());
 
     protected override bool IsTriggered(TelemetryRecord telemetry) => telemetry.IsYellowFlagOn;
+}
+
+public sealed class AbsActiveLedEffect : StaticLedTriggerEffect
+{
+    public override LedEffectType Type => LedEffectType.AbsActive;
+
+    public override LedEffect Clone() => CopySettingsTo(new AbsActiveLedEffect());
+
+    protected override bool IsTriggered(TelemetryRecord telemetry) => telemetry.IsAbsActive;
+}
+
+public sealed class TcActiveLedEffect : StaticLedTriggerEffect
+{
+    public override LedEffectType Type => LedEffectType.TcActive;
+
+    public override LedEffect Clone() => CopySettingsTo(new TcActiveLedEffect());
+
+    protected override bool IsTriggered(TelemetryRecord telemetry) => telemetry.IsTcActive;
 }
