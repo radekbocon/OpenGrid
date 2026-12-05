@@ -18,6 +18,9 @@ public partial class BassShakerInputViewModel : ViewModelBase
     public TelemetryInput Input => Settings.Input;
     public string InputName => GetDisplayName(Settings.Input);
     public bool UsesWheelSelection => Input is TelemetryInput.WheelSpin or TelemetryInput.WheelLock;
+    public bool UsesDuration => Input is TelemetryInput.GearShift;
+    public bool UsesDebounce => Input is TelemetryInput.GearShift;
+    public bool UsesActivationThresholds => !UsesDuration;
     public bool HasMappings => Mappings.Count > 0;
 
     [ObservableProperty]
@@ -38,6 +41,12 @@ public partial class BassShakerInputViewModel : ViewModelBase
     [ObservableProperty]
     public partial double MaxPercent { get; set; }
 
+    [ObservableProperty]
+    public partial double DurationMs { get; set; }
+
+    [ObservableProperty]
+    public partial double DebounceMs { get; set; }
+
     public static string GetDisplayName(TelemetryInput input) => input.GetDisplayName();
 
     public BassShakerInputViewModel(BassShakerInputSettings settings, Action onChanged, Action<BassShakerInputViewModel> onRemove)
@@ -51,6 +60,8 @@ public partial class BassShakerInputViewModel : ViewModelBase
         Frequency = settings.Frequency;
         MinPercent = settings.MinPercent;
         MaxPercent = settings.MaxPercent;
+        DurationMs = settings.DurationMs;
+        DebounceMs = settings.DebounceMs;
 
         foreach (var mapping in settings.Mappings)
         {
@@ -90,6 +101,18 @@ public partial class BassShakerInputViewModel : ViewModelBase
     partial void OnMaxPercentChanged(double value)
     {
         Settings.MaxPercent = value;
+        NotifyChanged();
+    }
+
+    partial void OnDurationMsChanged(double value)
+    {
+        Settings.DurationMs = value;
+        NotifyChanged();
+    }
+
+    partial void OnDebounceMsChanged(double value)
+    {
+        Settings.DebounceMs = value;
         NotifyChanged();
     }
 

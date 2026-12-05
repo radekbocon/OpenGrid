@@ -6,6 +6,7 @@ public enum TelemetryInput
     Tc,
     WheelSpin,
     WheelLock,
+    GearShift,
 }
 
 public enum BassShakerChannel
@@ -53,6 +54,8 @@ public class BassShakerConfiguration
                     Frequency = input.Frequency,
                     MinPercent = input.MinPercent,
                     MaxPercent = input.MaxPercent,
+                    DurationMs = input.DurationMs,
+                    DebounceMs = input.DebounceMs,
                     Mappings = input.Mappings
                         .Where(static mapping => mapping is not null)
                         .Select(static mapping => new BassShakerMapping
@@ -102,6 +105,8 @@ public class BassShakerInputSettings
     public double Frequency { get; set; } = 45.0;
     public double MinPercent { get; set; } = 0;
     public double MaxPercent { get; set; } = 100;
+    public double DurationMs { get; set; } = 100;
+    public double DebounceMs { get; set; } = 100;
 }
 
 public class BassShakerMapping
@@ -120,6 +125,7 @@ public static class TelemetryInputExtensions
             TelemetryInput.Tc => "Traction Control",
             TelemetryInput.WheelSpin => "Wheel Spin",
             TelemetryInput.WheelLock => "Wheel Lock",
+            TelemetryInput.GearShift => "Gear Shift",
             _ => input.ToString(),
         };
     }
