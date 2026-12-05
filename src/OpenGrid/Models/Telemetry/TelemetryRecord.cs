@@ -46,6 +46,7 @@ public record TelemetryRecord
     public Vector3 CarPosition { get; init; }
     public float GForceLat { get; init; }
     public float GForceLon { get; init; }
+    public bool IsPitLimiterOn { get; init; }
 }
 
 public enum SessionType

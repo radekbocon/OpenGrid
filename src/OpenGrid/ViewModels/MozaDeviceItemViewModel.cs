@@ -22,6 +22,11 @@ public partial class MozaDeviceItemViewModel : DeviceItemViewModel
     public IReadOnlyList<int> LedCountOptions { get; } =
         Enumerable.Range(1, MaxLeds).ToArray();
 
+    // MOZA button LED group (0x01) exposes 10 logical LED slots; 6-button wheels
+    // map physical buttons across these slots, so fewer than 10 cannot address all.
+    public IReadOnlyList<int> ButtonLedCountOptions { get; } =
+        Enumerable.Range(10, MaxLeds - 9).ToArray();
+
     public string PortName => (Device as MozaSerialDevice)?.PortName ?? "-";
 
     public string SerialNumber => (Device as MozaSerialDevice)?.SerialNumber ?? "-";
@@ -96,7 +101,7 @@ public partial class MozaDeviceItemViewModel : DeviceItemViewModel
             serialDevice.RpmLedCount = LedCount;
 
             DriveButtonLedsWithTelemetry = serialDevice.DriveButtonLedsWithTelemetry;
-            ButtonLedCount = Math.Clamp(serialDevice.ButtonLedCount, 1, MaxLeds);
+            ButtonLedCount = Math.Clamp(serialDevice.ButtonLedCount, 10, MaxLeds);
             serialDevice.ButtonLedCount = ButtonLedCount;
 
             var presets = _presetService.GetAll().Select(x => new PresetOption(x)).ToList();
@@ -281,7 +286,7 @@ public partial class MozaDeviceItemViewModel : DeviceItemViewModel
         serialDevice.DriveLedsWithTelemetry = DriveLedsWithTelemetry;
         serialDevice.RpmLedCount = Math.Clamp(LedCount, 1, MaxLeds);
         serialDevice.DriveButtonLedsWithTelemetry = DriveButtonLedsWithTelemetry;
-        serialDevice.ButtonLedCount = Math.Clamp(ButtonLedCount, 1, MaxLeds);
+        serialDevice.ButtonLedCount = Math.Clamp(ButtonLedCount, 10, MaxLeds);
         DeviceService.SaveDevice(serialDevice);
         _mozaDeviceService.ConfigureDeviceAsync(serialDevice).FireAndForgetSafe();
     }

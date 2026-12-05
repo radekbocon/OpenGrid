@@ -31,7 +31,7 @@ public class MozaSerialDeviceSerializer : IDeviceSerializer
                 DefaultLedPresetId = dto.DefaultLedPresetId,
                 LedOverrides = dto.LedOverrides ?? [],
                 DriveButtonLedsWithTelemetry = dto.DriveButtonLedsWithTelemetry ?? false,
-                ButtonLedCount = dto.ButtonLedCount is > 0 ? dto.ButtonLedCount.Value : 10,
+                ButtonLedCount = dto.ButtonLedCount is > 0 ? Math.Max(dto.ButtonLedCount.Value, 10) : 10,
                 DefaultButtonLedPresetId = dto.DefaultButtonLedPresetId,
                 ButtonLedOverrides = dto.ButtonLedOverrides ?? [],
             }

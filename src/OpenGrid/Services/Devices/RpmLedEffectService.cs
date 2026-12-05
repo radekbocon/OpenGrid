@@ -144,6 +144,11 @@ public sealed class RpmLedEffectService : IRpmLedEffectService
                 // stop, which is also its state before telemetry arrives.
                 hasEnabledEffect = true;
             }
+            else if (effect.Type == LedEffectType.PitLimiter)
+            {
+                // Trigger-based static effect: inactive when there is no telemetry.
+                hasEnabledEffect = true;
+            }
         }
 
         return hasEnabledEffect ? leds : null;
@@ -247,10 +252,63 @@ public sealed class RpmLedEffectService : IRpmLedEffectService
 
                     break;
                 }
+                case LedEffectType.PitLimiter:
+                {
+                    if (!telemetry.IsPitLimiterOn)
+                    {
+                        continue;
+                    }
+
+                    var frame = NormalizeStaticFrame(effect.StaticLeds, ledCount);
+                    OverlayFrame(leds, frame);
+                    if (effect.StaticFlicker)
+                    {
+                        flicker ??= new FlickerSettings(
+                            $"pit:{i}",
+                            Math.Clamp(effect.StaticFlickerMs, RpmLedSegment.MinFlickerMs, RpmLedSegment.MaxFlickerMs));
+                    }
+
+                    break;
+                }
             }
         }
 
         return (leds, flicker);
+    }
+
+    private static List<Color> NormalizeStaticFrame(IReadOnlyList<Color>? leds, int ledCount)
+    {
+        var count = Math.Max(1, ledCount);
+        if (leds is null || leds.Count == 0)
+        {
+            return Enumerable.Repeat(RpmLedSegment.OffLed, count).ToList();
+        }
+
+        var source = leds.ToList();
+        if (source.Count == count)
+        {
+            return source;
+        }
+
+        if (source.Count < count)
+        {
+            var nonOff = source.Where(c => c != RpmLedSegment.OffLed).Distinct().ToList();
+            // Uniform frame (all same color, e.g. all red): expand to fill all slots.
+            // This keeps solid/static effects working when MOZA button LEDs require
+            // 10 logical slots but the preset was authored with fewer.
+            if (nonOff.Count == 1 && source.All(c => c != RpmLedSegment.OffLed))
+            {
+                var fill = nonOff[0];
+                return Enumerable.Range(0, count).Select(i => i < source.Count ? source[i] : fill).ToList();
+            }
+
+            // Patterned frame: preserve exact layout; missing slots are off.
+            return Enumerable.Range(0, count)
+                .Select(i => i < source.Count ? source[i] : RpmLedSegment.OffLed)
+                .ToList();
+        }
+
+        return source.Take(count).ToList();
     }
 
     private static void OverlayFrame(IList<Color> leds, IReadOnlyList<Color> frame)

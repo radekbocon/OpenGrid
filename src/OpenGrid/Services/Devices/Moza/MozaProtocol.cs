@@ -141,21 +141,25 @@ public static class MozaProtocol
         return BuildFrame(WheelWriteGroup, WheelDeviceId, payload);
     }
 
-    public static byte[] BuildWheelTelemetryModeReadFrame()
+    public static byte[] BuildWheelTelemetryModeReadFrame() => BuildWheelTelemetryModeReadFrame(WheelRpmLedGroup);
+
+    public static byte[] BuildWheelTelemetryModeReadFrame(byte ledGroup)
     {
         Span<byte> payload = stackalloc byte[3];
         payload[0] = WheelTelemetryModeCommand;
-        payload[1] = WheelRpmLedGroup;
+        payload[1] = ledGroup;
         payload[2] = 0;
 
         return BuildFrame(WheelReadGroup, WheelDeviceId, payload);
     }
 
-    public static byte[] BuildWheelTelemetryModeWriteFrame(byte mode)
+    public static byte[] BuildWheelTelemetryModeWriteFrame(byte mode) => BuildWheelTelemetryModeWriteFrame(mode, WheelRpmLedGroup);
+
+    public static byte[] BuildWheelTelemetryModeWriteFrame(byte mode, byte ledGroup)
     {
         Span<byte> payload = stackalloc byte[3];
         payload[0] = WheelTelemetryModeCommand;
-        payload[1] = WheelRpmLedGroup;
+        payload[1] = ledGroup;
         payload[2] = mode;
 
         return BuildFrame(WheelWriteGroup, WheelDeviceId, payload);

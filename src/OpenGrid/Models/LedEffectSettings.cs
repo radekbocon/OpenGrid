@@ -35,6 +35,13 @@ public class LedEffectSettings
 
     public int GradientFlickerMs { get; set; } = RpmLedSegment.DefaultFlickerMs;
 
+    /// <summary>Static frame used by trigger-based effects (e.g. pit limiter).</summary>
+    public List<Color> StaticLeds { get; set; } = [];
+
+    public bool StaticFlicker { get; set; }
+
+    public int StaticFlickerMs { get; set; } = RpmLedSegment.DefaultFlickerMs;
+
     public LedEffectSettings Clone()
     {
         return new LedEffectSettings
@@ -60,6 +67,11 @@ public class LedEffectSettings
             GradientFlicker = GradientFlicker,
             GradientFlickerThresholdPercent = GradientFlickerThresholdPercent,
             GradientFlickerMs = GradientFlickerMs,
+            StaticLeds = StaticLeds
+                .Select(static led => new Color(led.A, led.R, led.G, led.B))
+                .ToList(),
+            StaticFlicker = StaticFlicker,
+            StaticFlickerMs = StaticFlickerMs,
         };
     }
 }
@@ -70,6 +82,7 @@ public static class LedEffectTypeExtensions
     {
         LedEffectType.Rpm => "Segmented RPM",
         LedEffectType.RpmGradient => "RPM Gradient",
+        LedEffectType.PitLimiter => "Speed Limiter",
         _ => type.ToString(),
     };
 }

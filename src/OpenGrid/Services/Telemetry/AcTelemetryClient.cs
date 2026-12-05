@@ -104,6 +104,7 @@ public class AcTelemetryClient : ITelemetryClient
                 GForceLat = physicsData.Value.AccG.X,
                 GForceLon = physicsData.Value.AccG.Z,
                 CarPosition = graphicsData.Value.CarCoordinates[playerCarIndex],
+                IsPitLimiterOn = physicsData.Value.PitLimiterOn != 0,
             };
             
             return snapshot;

@@ -118,6 +118,14 @@ public sealed class LedPresetService : ILedPresetService
                     RpmLedSegment.MinFlickerMs,
                     RpmLedSegment.MaxFlickerMs);
             }
+            else if (effect.Type == LedEffectType.PitLimiter)
+            {
+                effect.StaticLeds = NormalizeStaticLeds(effect.StaticLeds, configuration.LedCount);
+                effect.StaticFlickerMs = Math.Clamp(
+                    effect.StaticFlickerMs,
+                    RpmLedSegment.MinFlickerMs,
+                    RpmLedSegment.MaxFlickerMs);
+            }
         }
     }
 
@@ -185,6 +193,9 @@ public sealed class LedPresetService : ILedPresetService
                 GradientFlicker = effect.GradientFlicker,
                 GradientFlickerThresholdPercent = effect.GradientFlickerThresholdPercent,
                 GradientFlickerMs = effect.GradientFlickerMs,
+                StaticLeds = ParseColors(effect.StaticLeds),
+                StaticFlicker = effect.StaticFlicker,
+                StaticFlickerMs = effect.StaticFlickerMs,
             })
             .ToList();
 
@@ -228,6 +239,27 @@ public sealed class LedPresetService : ILedPresetService
                 string.IsNullOrWhiteSpace(stop.Color) ? RpmLedSegment.OffLed : Color.Parse(stop.Color)))
             .ToList();
 
+    private static List<Color> ParseColors(IEnumerable<string>? leds) =>
+        (leds ?? [])
+            .Select(static led => string.IsNullOrWhiteSpace(led) ? RpmLedSegment.OffLed : Color.Parse(led))
+            .ToList();
+
+    private static List<Color> NormalizeStaticLeds(IEnumerable<Color>? leds, int ledCount)
+    {
+        var target = Math.Max(MinLeds, ledCount);
+        var source = leds?.ToList() ?? [];
+        if (source.Count == 0)
+        {
+            return Enumerable.Repeat(LedColorPalette.Red, target).ToList();
+        }
+
+        // Preserve exact frame layout; missing LEDs are off (do not auto-fill),
+        // otherwise intentional patterns (e.g. only last LED blue) get corrupted.
+        return Enumerable.Range(0, target)
+            .Select(i => i < source.Count ? source[i] : RpmLedSegment.OffLed)
+            .ToList();
+    }
+
     private static LedPresetDto ToDto(LedPreset preset)
     {
         return new LedPresetDto
@@ -262,6 +294,9 @@ public sealed class LedPresetService : ILedPresetService
                         GradientFlicker = effect.GradientFlicker,
                         GradientFlickerThresholdPercent = effect.GradientFlickerThresholdPercent,
                         GradientFlickerMs = effect.GradientFlickerMs,
+                        StaticLeds = effect.StaticLeds.Select(static led => led.ToString()).ToList(),
+                        StaticFlicker = effect.StaticFlicker,
+                        StaticFlickerMs = effect.StaticFlickerMs,
                     })
                     .ToList(),
             },
@@ -332,6 +367,10 @@ public sealed class LedPresetService : ILedPresetService
 
         // Presets saved before this setting existed keep the original timing.
         public int GradientFlickerMs { get; init; } = RpmLedSegment.DefaultFlickerMs;
+
+        public List<string>? StaticLeds { get; init; }
+        public bool StaticFlicker { get; init; }
+        public int StaticFlickerMs { get; init; } = RpmLedSegment.DefaultFlickerMs;
     }
 
     private class RpmLedSegmentDto

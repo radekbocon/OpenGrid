@@ -212,7 +212,7 @@
                 Margin="140,0,0,0"
                 Classes="Caption"
                 Opacity="0.6"
-                Text="Button LED effects use the same preset system and can be assigned per game/car."
+                Text="Button LEDs use MOZA's 10 logical button-LED slots (group 0x01). 6-button wheels map buttons across these slots, so keep this at 10 and configure the preset as 10 LEDs, then set colors for the slots that correspond to your physical buttons."
                 TextWrapping="Wrap" />
 
             <!--  Button LED count  -->
@@ -228,7 +228,7 @@
                     MinWidth="100"
                     HorizontalAlignment="Left"
                     VerticalAlignment="Center"
-                    ItemsSource="{Binding LedCountOptions}"
+                    ItemsSource="{Binding ButtonLedCountOptions}"
                     SelectedItem="{Binding ButtonLedCount}" />
             </Grid>
 

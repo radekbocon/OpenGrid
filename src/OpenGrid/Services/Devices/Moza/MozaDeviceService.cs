@@ -170,10 +170,13 @@ public sealed class MozaDeviceService : IMozaDeviceService
                ?? Enumerable.Repeat(RpmLedSegment.OffLed, device.RpmLedCount).ToList();
     }
 
+    private static int GetButtonWireLedCount(MozaSerialDevice device) => Math.Max(Math.Clamp(device.ButtonLedCount, 1, 16), 10);
+
     private IReadOnlyList<Color> GetInitialButtonFrame(MozaSerialDevice device)
     {
-        return _rpmLedEffectService.GetInitialLeds(device.ButtonLedCount, device.DefaultButtonLedPresetId, device.ButtonLedOverrides)
-               ?? Enumerable.Repeat(RpmLedSegment.OffLed, device.ButtonLedCount).ToList();
+        var count = GetButtonWireLedCount(device);
+        return _rpmLedEffectService.GetInitialLeds(count, device.DefaultButtonLedPresetId, device.ButtonLedOverrides)
+               ?? Enumerable.Repeat(RpmLedSegment.OffLed, count).ToList();
     }
 
     private void RemoveConnection(string deviceId)
@@ -334,16 +337,19 @@ public sealed class MozaDeviceService : IMozaDeviceService
 
         if (connection.Device.IsButtonLedActive())
         {
+            // MOZA button LED group uses 10 logical slots on common wheels; 6-button
+            // wheels have buttons mapped across those slots (not contiguous 0..5).
+            var buttonLedCount = GetButtonWireLedCount(connection.Device);
             var buttonLeds = _rpmLedEffectService.Evaluate(
                 GetButtonStateKey(connection.Device.Id),
-                connection.Device.ButtonLedCount,
+                buttonLedCount,
                 connection.Device.DefaultButtonLedPresetId,
                 connection.Device.ButtonLedOverrides,
                 snapshot.Telemetry,
                 snapshot.Game);
             if (buttonLeds is not null)
             {
-                connection.WriteButtonFrame(buttonLeds, connection.Device.ButtonLedCount);
+                connection.WriteButtonFrame(buttonLeds, buttonLedCount);
             }
         }
     }
@@ -495,7 +501,7 @@ public sealed class MozaDeviceService : IMozaDeviceService
                 {
                     ApplyColors(snapshot.Leds, totalLedCount, ledGroup, ref lastColorSignature);
 
-                    var activeMask = snapshot.LightsOn ? BuildMask(snapshot.Leds) : 0u;
+                    var activeMask = snapshot.LightsOn ? BuildMask(snapshot.Leds, totalLedCount) : 0u;
 
                     // At zero RPM, send the all-off frame only once when the bar
                     // drains. Continuous zero frames keep the wheel in the live LED
@@ -577,14 +583,20 @@ public sealed class MozaDeviceService : IMozaDeviceService
             lastColorSignature = signature;
         }
 
-        private static uint BuildMask(IEnumerable<Color> leds)
+        private static uint BuildMask(IEnumerable<Color> leds, int totalLedCount)
         {
             uint mask = 0;
             var index = 0;
+            var max = Math.Clamp(totalLedCount, 0, 32);
 
             foreach (var led in leds)
             {
-                if (led != Colors.Black)
+                if (index >= max)
+                {
+                    break;
+                }
+
+                if (led != RpmLedSegment.OffLed)
                 {
                     mask |= 1u << index;
                 }
@@ -638,8 +650,7 @@ public sealed class MozaDeviceService : IMozaDeviceService
                 if (_previousTelemetryMode is { } previousMode &&
                     previousMode != MozaProtocol.WheelTelemetryModeActive)
                 {
-                    WriteRaw(MozaProtocol.BuildWheelTelemetryModeWriteFrame(
-                        MozaProtocol.WheelTelemetryModeActive));
+                    WriteTelemetryMode(MozaProtocol.WheelTelemetryModeActive);
                     Log.Debug(
                         "Switched MOZA wheel on {Port} to telemetry LED mode (was {PreviousMode})",
                         Device.PortName,
@@ -649,8 +660,7 @@ public sealed class MozaDeviceService : IMozaDeviceService
                 {
                     // Still request telemetry mode; some wheels don't answer
                     // the read but accept the write.
-                    WriteRaw(MozaProtocol.BuildWheelTelemetryModeWriteFrame(
-                        MozaProtocol.WheelTelemetryModeActive));
+                    WriteTelemetryMode(MozaProtocol.WheelTelemetryModeActive);
                     Log.Debug("Requested telemetry LED mode on {Port}", Device.PortName);
                 }
 
@@ -661,7 +671,7 @@ public sealed class MozaDeviceService : IMozaDeviceService
 
                 if (Device.IsButtonLedActive())
                 {
-                    ApplyColors(_getInitialButtonFrame(Device), Device.ButtonLedCount, MozaProtocol.WheelButtonLedGroup, ref _lastButtonColorSignature);
+                    ApplyColors(_getInitialButtonFrame(Device), GetButtonWireLedCount(Device), MozaProtocol.WheelButtonLedGroup, ref _lastButtonColorSignature);
                 }
             }
             catch (Exception ex)
@@ -819,8 +829,7 @@ public sealed class MozaDeviceService : IMozaDeviceService
 
             try
             {
-                var frame = MozaProtocol.BuildWheelTelemetryModeWriteFrame(previousMode);
-                _port.Write(frame, 0, frame.Length);
+                WriteTelemetryMode(previousMode);
                 Log.Debug(
                     "Restored MOZA wheel telemetry mode {Mode} on {Port}",
                     previousMode,
@@ -829,6 +838,21 @@ public sealed class MozaDeviceService : IMozaDeviceService
             catch (Exception ex)
             {
                 Log.Debug(ex, "Failed to restore MOZA wheel telemetry mode on {Port}", Device.PortName);
+            }
+        }
+
+        private void WriteTelemetryMode(byte mode)
+        {
+            // Different wheel/button LED groups can require their own telemetry-mode write.
+            // Send for the active group(s); keep RPM as a safe fallback.
+            if (Device.IsRpmLedActive() || !Device.IsButtonLedActive())
+            {
+                WriteRaw(MozaProtocol.BuildWheelTelemetryModeWriteFrame(mode, MozaProtocol.WheelRpmLedGroup));
+            }
+
+            if (Device.IsButtonLedActive())
+            {
+                WriteRaw(MozaProtocol.BuildWheelTelemetryModeWriteFrame(mode, MozaProtocol.WheelButtonLedGroup));
             }
         }
 

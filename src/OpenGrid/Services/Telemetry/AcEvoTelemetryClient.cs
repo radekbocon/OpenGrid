@@ -124,6 +124,7 @@ public class AcEvoTelemetryClient : ITelemetryClient
                 GForceLat = physicsData.Value.AccG.X,
                 GForceLon = physicsData.Value.AccG.Y,
                 CarPosition = carPosition,
+                IsPitLimiterOn = physicsData.Value.PitLimiterOn != 0,
             };
             
             return snapshot;

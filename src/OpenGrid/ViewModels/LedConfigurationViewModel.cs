@@ -106,6 +106,12 @@ public sealed partial class LedConfigurationViewModel : ViewModelBase, INotifyDa
         {
             settings.GradientStops = RpmGradientStop.CreateDefault();
         }
+        else if (type == LedEffectType.PitLimiter)
+        {
+            settings.StaticLeds = Enumerable.Repeat(LedColorPalette.Red, LedCount).ToList();
+            settings.StaticFlicker = true;
+            settings.StaticFlickerMs = RpmLedSegment.DefaultFlickerMs;
+        }
 
         Configuration.Effects.Add(settings);
         Effects.Add(CreateEffectViewModel(settings));
@@ -124,6 +130,11 @@ public sealed partial class LedConfigurationViewModel : ViewModelBase, INotifyDa
             OnEffectRemoved),
         LedEffectType.RpmGradient => new RpmGradientLedEffectViewModel(
             settings,
+            OnEffectChanged,
+            OnEffectRemoved),
+        LedEffectType.PitLimiter => new PitLimiterLedEffectViewModel(
+            settings,
+            LedCount,
             OnEffectChanged,
             OnEffectRemoved),
         _ => throw new ArgumentOutOfRangeException(nameof(settings), settings.Type, "Unsupported LED effect type."),

@@ -8,6 +8,7 @@ public enum LedEffectType
 {
     Rpm,
     RpmGradient,
+    PitLimiter,
 }
 
 /// <summary>
