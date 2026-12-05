@@ -1,16 +1,16 @@
 <UserControl
-    x:Class="OpenGrid.Views.PitLimiterLedEffectView"
+    x:Class="OpenGrid.Views.StaticLedEffectView"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="clr-namespace:OpenGrid.Controls"
     xmlns:vm="using:OpenGrid.ViewModels"
-    x:DataType="vm:PitLimiterLedEffectViewModel">
+    x:DataType="vm:StaticLedEffectViewModel">
 
     <StackPanel Spacing="10">
         <TextBlock
             Classes="Body2"
             Opacity="0.6"
-            Text="Shows a static frame while the pit/speed limiter is active (telemetry-dependent). Black turns an LED off."
+            Text="{Binding EffectName, StringFormat='Shows a static LED frame while {0} is active. Black turns an LED off.'}"
             TextWrapping="Wrap" />
 
         <Grid ColumnDefinitions="110,*" ColumnSpacing="12">

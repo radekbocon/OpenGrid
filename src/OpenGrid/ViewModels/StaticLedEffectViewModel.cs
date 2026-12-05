@@ -6,9 +6,9 @@ using OpenGrid.Models;
 
 namespace OpenGrid.ViewModels;
 
-public sealed partial class PitLimiterLedEffectViewModel : LedEffectViewModel, INotifyDataErrorInfo
+public sealed partial class StaticLedEffectViewModel : LedEffectViewModel, INotifyDataErrorInfo
 {
-    private readonly PitLimiterLedEffect _effect;
+    private readonly StaticLedTriggerEffect _effect;
     private readonly Dictionary<string, string> _errors = [];
     private int _ledCount;
     private int _flickerMs;
@@ -24,7 +24,7 @@ public sealed partial class PitLimiterLedEffectViewModel : LedEffectViewModel, I
     [ObservableProperty] private string _flickerTimeText;
     public int FlickerMs => _flickerMs;
 
-    public PitLimiterLedEffectViewModel(PitLimiterLedEffect effect, int ledCount, Action onChanged, Action<LedEffectViewModel> onRemove)
+    public StaticLedEffectViewModel(StaticLedTriggerEffect effect, int ledCount, Action onChanged, Action<LedEffectViewModel> onRemove)
         : base(effect, onChanged, onRemove)
     {
         _effect = effect;
@@ -33,7 +33,7 @@ public sealed partial class PitLimiterLedEffectViewModel : LedEffectViewModel, I
         _flickerMs = Math.Clamp(effect.StaticFlickerMs, RpmLedSegment.MinFlickerMs, RpmLedSegment.MaxFlickerMs);
         _flickerTimeText = _flickerMs.ToString();
 
-        var source = PitLimiterLedEffect.NormalizeStaticLeds(effect.StaticLeds, _ledCount);
+        var source = StaticLedTriggerEffect.NormalizeStaticLeds(effect.StaticLeds, _ledCount, effect.DefaultFrameColor);
         for (var i = 0; i < _ledCount; i++)
         {
             Leds.Add(new RpmLedCellViewModel(i + 1, source[i], Save));

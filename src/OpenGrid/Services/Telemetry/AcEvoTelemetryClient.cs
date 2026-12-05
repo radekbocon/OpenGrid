@@ -125,6 +125,10 @@ public class AcEvoTelemetryClient : ITelemetryClient
                 GForceLon = physicsData.Value.AccG.Y,
                 CarPosition = carPosition,
                 IsPitLimiterOn = physicsData.Value.PitLimiterOn != 0,
+                IsBlueFlagOn = graphicsData.Value.Flag == AcEvoFlagType.BlueFlag ||
+                               graphicsData.Value.GlobalFlag == AcEvoFlagType.BlueFlag,
+                IsYellowFlagOn = graphicsData.Value.Flag == AcEvoFlagType.YellowFlag ||
+                                 graphicsData.Value.GlobalFlag == AcEvoFlagType.YellowFlag,
             };
             
             return snapshot;

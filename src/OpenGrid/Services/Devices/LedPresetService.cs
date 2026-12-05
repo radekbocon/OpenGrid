@@ -215,6 +215,18 @@ public sealed class LedPresetService : ILedPresetService
                 StaticFlicker = dto.StaticFlicker,
                 StaticFlickerMs = dto.StaticFlickerMs,
             },
+            LedEffectType.BlueFlag => new BlueFlagLedEffect
+            {
+                StaticLeds = ParseColors(dto.StaticLeds),
+                StaticFlicker = dto.StaticFlicker,
+                StaticFlickerMs = dto.StaticFlickerMs,
+            },
+            LedEffectType.YellowFlag => new YellowFlagLedEffect
+            {
+                StaticLeds = ParseColors(dto.StaticLeds),
+                StaticFlicker = dto.StaticFlicker,
+                StaticFlickerMs = dto.StaticFlickerMs,
+            },
             _ => null!,
         };
 
@@ -303,12 +315,12 @@ public sealed class LedPresetService : ILedPresetService
                     GradientFlickerThresholdPercent = gradient.GradientFlickerThresholdPercent,
                     GradientFlickerMs = gradient.GradientFlickerMs,
                 };
-            case PitLimiterLedEffect pit:
+            case StaticLedTriggerEffect staticEffect:
                 return dto with
                 {
-                    StaticLeds = pit.StaticLeds.Select(static led => led.ToString()).ToList(),
-                    StaticFlicker = pit.StaticFlicker,
-                    StaticFlickerMs = pit.StaticFlickerMs,
+                    StaticLeds = staticEffect.StaticLeds.Select(static led => led.ToString()).ToList(),
+                    StaticFlicker = staticEffect.StaticFlicker,
+                    StaticFlickerMs = staticEffect.StaticFlickerMs,
                 };
             default:
                 return dto;

@@ -2,9 +2,9 @@ using Avalonia.Controls;
 
 namespace OpenGrid.Views;
 
-public partial class PitLimiterLedEffectView : UserControl
+public partial class StaticLedEffectView : UserControl
 {
-    public PitLimiterLedEffectView()
+    public StaticLedEffectView()
     {
         InitializeComponent();
     }

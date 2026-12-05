@@ -8,6 +8,8 @@ public enum LedEffectType
     Rpm,
     RpmGradient,
     PitLimiter,
+    BlueFlag,
+    YellowFlag,
 }
 
 public static class LedEffectTypeExtensions
@@ -17,6 +19,8 @@ public static class LedEffectTypeExtensions
         LedEffectType.Rpm => "Segmented RPM",
         LedEffectType.RpmGradient => "RPM Gradient",
         LedEffectType.PitLimiter => "Speed Limiter",
+        LedEffectType.BlueFlag => "Blue Flag",
+        LedEffectType.YellowFlag => "Yellow Flag",
         _ => type.ToString(),
     };
 }
@@ -60,6 +64,18 @@ public abstract class LedEffect
         LedEffectType.PitLimiter => new PitLimiterLedEffect
         {
             StaticLeds = Enumerable.Repeat(LedColorPalette.Red, Math.Max(1, ledCount)).ToList(),
+            StaticFlicker = true,
+            StaticFlickerMs = RpmLedSegment.DefaultFlickerMs,
+        },
+        LedEffectType.BlueFlag => new BlueFlagLedEffect
+        {
+            StaticLeds = Enumerable.Repeat(LedColorPalette.Blue, Math.Max(1, ledCount)).ToList(),
+            StaticFlicker = true,
+            StaticFlickerMs = RpmLedSegment.DefaultFlickerMs,
+        },
+        LedEffectType.YellowFlag => new YellowFlagLedEffect
+        {
+            StaticLeds = Enumerable.Repeat(LedColorPalette.Amber, Math.Max(1, ledCount)).ToList(),
             StaticFlicker = true,
             StaticFlickerMs = RpmLedSegment.DefaultFlickerMs,
         },
@@ -211,31 +227,30 @@ public sealed class RpmGradientLedEffect : LedEffect
     }
 }
 
-public sealed class PitLimiterLedEffect : LedEffect
+public abstract class StaticLedTriggerEffect : LedEffect
 {
-    public override LedEffectType Type => LedEffectType.PitLimiter;
-
     public List<Color> StaticLeds { get; set; } = [];
     public bool StaticFlicker { get; set; }
     public int StaticFlickerMs { get; set; } = RpmLedSegment.DefaultFlickerMs;
 
-    public override LedEffect Clone() => new PitLimiterLedEffect
-    {
-        IsEnabled = IsEnabled,
-        StaticLeds = StaticLeds.Select(static led => new Color(led.A, led.R, led.G, led.B)).ToList(),
-        StaticFlicker = StaticFlicker,
-        StaticFlickerMs = StaticFlickerMs,
-    };
+    protected virtual Color DefaultColor => LedColorPalette.Red;
+    internal Color DefaultFrameColor => DefaultColor;
 
-    public override void Normalize(int ledCount)
+    protected T CopySettingsTo<T>(T effect)
+        where T : StaticLedTriggerEffect
     {
-        StaticLeds = NormalizeStaticLeds(StaticLeds, Math.Max(1, ledCount));
-        StaticFlickerMs = Math.Clamp(StaticFlickerMs, RpmLedSegment.MinFlickerMs, RpmLedSegment.MaxFlickerMs);
+        effect.IsEnabled = IsEnabled;
+        effect.StaticLeds = StaticLeds.Select(static led => new Color(led.A, led.R, led.G, led.B)).ToList();
+        effect.StaticFlicker = StaticFlicker;
+        effect.StaticFlickerMs = StaticFlickerMs;
+        return effect;
     }
+
+    protected abstract bool IsTriggered(TelemetryRecord telemetry);
 
     public override LedEffectFlicker? Apply(IList<Color> leds, TelemetryRecord telemetry, int ledCount, float redlinePercent, string effectKey)
     {
-        if (!telemetry.IsPitLimiterOn)
+        if (!IsTriggered(telemetry))
         {
             return null;
         }
@@ -244,22 +259,29 @@ public sealed class PitLimiterLedEffect : LedEffect
         RpmSegmentedLedEffect.OverlayFrame(leds, frame);
         if (StaticFlicker)
         {
-            return new LedEffectFlicker($"pit:{effectKey}", Math.Clamp(StaticFlickerMs, RpmLedSegment.MinFlickerMs, RpmLedSegment.MaxFlickerMs));
+            return new LedEffectFlicker(
+                $"{Type}:{effectKey}",
+                Math.Clamp(StaticFlickerMs, RpmLedSegment.MinFlickerMs, RpmLedSegment.MaxFlickerMs));
         }
 
         return null;
     }
 
-    internal static List<Color> NormalizeStaticLeds(IEnumerable<Color>? leds, int ledCount)
+    public override void Normalize(int ledCount)
+    {
+        StaticLeds = NormalizeStaticLeds(StaticLeds, Math.Max(1, ledCount), DefaultColor);
+        StaticFlickerMs = Math.Clamp(StaticFlickerMs, RpmLedSegment.MinFlickerMs, RpmLedSegment.MaxFlickerMs);
+    }
+
+    internal static List<Color> NormalizeStaticLeds(IEnumerable<Color>? leds, int ledCount, Color defaultColor)
     {
         var target = Math.Max(1, ledCount);
         var source = leds?.ToList() ?? [];
         if (source.Count == 0)
         {
-            return Enumerable.Repeat(LedColorPalette.Red, target).ToList();
+            return Enumerable.Repeat(defaultColor, target).ToList();
         }
 
-        // Preserve exact frame layout; missing LEDs are off (do not auto-fill).
         return Enumerable.Range(0, target)
             .Select(i => i < source.Count ? source[i] : RpmLedSegment.OffLed)
             .ToList();
@@ -296,4 +318,35 @@ public sealed class PitLimiterLedEffect : LedEffect
 
         return source.Take(count).ToList();
     }
+
+    public override bool ApplyInitial(IList<Color> leds, int ledCount) => IsEnabled;
+}
+
+public sealed class PitLimiterLedEffect : StaticLedTriggerEffect
+{
+    public override LedEffectType Type => LedEffectType.PitLimiter;
+
+    public override LedEffect Clone() => CopySettingsTo(new PitLimiterLedEffect());
+
+    protected override bool IsTriggered(TelemetryRecord telemetry) => telemetry.IsPitLimiterOn;
+}
+
+public sealed class BlueFlagLedEffect : StaticLedTriggerEffect
+{
+    public override LedEffectType Type => LedEffectType.BlueFlag;
+    protected override Color DefaultColor => LedColorPalette.Blue;
+
+    public override LedEffect Clone() => CopySettingsTo(new BlueFlagLedEffect());
+
+    protected override bool IsTriggered(TelemetryRecord telemetry) => telemetry.IsBlueFlagOn;
+}
+
+public sealed class YellowFlagLedEffect : StaticLedTriggerEffect
+{
+    public override LedEffectType Type => LedEffectType.YellowFlag;
+    protected override Color DefaultColor => LedColorPalette.Amber;
+
+    public override LedEffect Clone() => CopySettingsTo(new YellowFlagLedEffect());
+
+    protected override bool IsTriggered(TelemetryRecord telemetry) => telemetry.IsYellowFlagOn;
 }

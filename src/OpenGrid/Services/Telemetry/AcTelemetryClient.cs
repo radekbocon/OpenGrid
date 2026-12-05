@@ -105,6 +105,12 @@ public class AcTelemetryClient : ITelemetryClient
                 GForceLon = physicsData.Value.AccG.Z,
                 CarPosition = graphicsData.Value.CarCoordinates[playerCarIndex],
                 IsPitLimiterOn = physicsData.Value.PitLimiterOn != 0,
+                IsBlueFlagOn = graphicsData.Value.Flag == FlagType.BLUE_FLAG,
+                IsYellowFlagOn = graphicsData.Value.Flag == FlagType.YELLOW_FLAG ||
+                                 graphicsData.Value.GlobalYellow != 0 ||
+                                 graphicsData.Value.GlobalYellow1 != 0 ||
+                                 graphicsData.Value.GlobalYellow2 != 0 ||
+                                 graphicsData.Value.GlobalYellow3 != 0,
             };
             
             return snapshot;

@@ -47,6 +47,8 @@ public record TelemetryRecord
     public float GForceLat { get; init; }
     public float GForceLon { get; init; }
     public bool IsPitLimiterOn { get; init; }
+    public bool IsBlueFlagOn { get; init; }
+    public bool IsYellowFlagOn { get; init; }
 }
 
 public enum SessionType

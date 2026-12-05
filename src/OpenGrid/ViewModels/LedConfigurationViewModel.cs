@@ -83,7 +83,7 @@ public sealed partial class LedConfigurationViewModel : ViewModelBase, INotifyDa
     {
         RpmSegmentedLedEffect rpm => new RpmLedEffectViewModel(rpm, LedCount, OnEffectChanged, OnEffectRemoved),
         RpmGradientLedEffect gradient => new RpmGradientLedEffectViewModel(gradient, OnEffectChanged, OnEffectRemoved),
-        PitLimiterLedEffect pit => new PitLimiterLedEffectViewModel(pit, LedCount, OnEffectChanged, OnEffectRemoved),
+        StaticLedTriggerEffect staticEffect => new StaticLedEffectViewModel(staticEffect, LedCount, OnEffectChanged, OnEffectRemoved),
         _ => throw new ArgumentOutOfRangeException(nameof(effect), effect.Type, "Unsupported LED effect type."),
     };
 
