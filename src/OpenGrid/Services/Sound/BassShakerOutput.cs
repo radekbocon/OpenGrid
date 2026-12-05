@@ -32,7 +32,7 @@ internal sealed class BassShakerOutput : IDisposable
         _sampleRate = deviceSpec.Freq > 0 ? deviceSpec.Freq : DefaultSampleRate;
         _channelCount = Math.Clamp(deviceSpec.Channels, 1, 2);
         Volatile.Write(ref _deviceVolume, deviceVolume);
-        _effects = TelemetryInputResolver.CreateEffects(inputs, _sampleRate);
+        _effects = TelemetryInputFactory.CreateEffects(inputs, _sampleRate);
         _inputSettings = inputs;
         _audioCallback = OnAudioCallback;
 
@@ -61,7 +61,7 @@ internal sealed class BassShakerOutput : IDisposable
     public void Reconfigure(double deviceVolume, IReadOnlyList<BassShakerInputSettings> inputs)
     {
         Volatile.Write(ref _deviceVolume, deviceVolume);
-        _effects = TelemetryInputResolver.CreateEffects(inputs, _sampleRate);
+        _effects = TelemetryInputFactory.CreateEffects(inputs, _sampleRate);
         _inputSettings = inputs;
     }
 

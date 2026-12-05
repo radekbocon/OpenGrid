@@ -4,7 +4,7 @@ using OpenGrid.Services.Sound.Effects;
 
 namespace OpenGrid.Services.Sound;
 
-public static class TelemetryInputResolver
+public static class TelemetryInputFactory
 {
     public static BassShakerEffect[] CreateEffects(
         IReadOnlyList<BassShakerInputSettings> inputs,

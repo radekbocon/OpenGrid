@@ -4,14 +4,17 @@ using OpenGrid.Models.Telemetry;
 namespace OpenGrid.Services.Sound.Effects;
 
 /// <summary>
-/// Fires a momentary pulse whenever the telemetry gear changes. The pulse
-/// decays on the audio clock so its length does not depend on telemetry rate.
+/// Fires a momentary pulse after the telemetry gear has been stable for the
+/// configured debounce time. The pulse decays on the audio clock so its length
+/// does not depend on telemetry rate.
 /// </summary>
 public sealed class GearShiftEffect : BassShakerEffect
 {
     private Gear _lastGear;
     private string? _lastCarName;
     private bool _hasLastTelemetry;
+    private bool _hasPendingShift;
+    private long _pendingSinceTickCount;
     private double _impulseRemaining;
 
     public GearShiftEffect(
@@ -24,13 +27,30 @@ public sealed class GearShiftEffect : BassShakerEffect
 
     protected override double ResolveTarget(TelemetryRecord telemetry)
     {
+        var now = Environment.TickCount64;
         var carChanged = _hasLastTelemetry &&
             !string.Equals(_lastCarName, telemetry.Car.Name, StringComparison.Ordinal);
         var gearChanged = _hasLastTelemetry && !carChanged && _lastGear != telemetry.CurrentGear;
 
-        if (gearChanged && Settings.IsEnabled)
+        if (carChanged)
         {
-            Volatile.Write(ref _impulseRemaining, Math.Max(0, Settings.DurationMs) / 1000.0);
+            _hasPendingShift = false;
+        }
+        else if (gearChanged)
+        {
+            // Wait for the gear to settle so intermediate neutral readings do
+            // not fire a pulse of their own.
+            _hasPendingShift = true;
+            _pendingSinceTickCount = now;
+        }
+
+        if (_hasPendingShift && now - _pendingSinceTickCount >= GetDebounceMs())
+        {
+            _hasPendingShift = false;
+            if (Settings.IsEnabled)
+            {
+                Volatile.Write(ref _impulseRemaining, Math.Max(0, Settings.DurationMs) / 1000.0);
+            }
         }
 
         _lastGear = telemetry.CurrentGear;
@@ -58,8 +78,11 @@ public sealed class GearShiftEffect : BassShakerEffect
     {
         base.Reset();
         _hasLastTelemetry = false;
+        _hasPendingShift = false;
         Volatile.Write(ref _impulseRemaining, 0);
     }
+
+    private long GetDebounceMs() => (long)Math.Max(0, Settings.DebounceMs);
 
     /// <summary>
     /// Advances the impulse envelope by one sample. Uses compare-exchange so a

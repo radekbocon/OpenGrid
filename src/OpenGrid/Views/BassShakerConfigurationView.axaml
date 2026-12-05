@@ -239,6 +239,35 @@
                                     </Grid>
                                 </Grid>
 
+                                <!--  Debounce (gear shift)  -->
+                                <Grid
+                                    ColumnDefinitions="110,*"
+                                    ColumnSpacing="12"
+                                    IsVisible="{Binding UsesDebounce}">
+                                    <TextBlock
+                                        Grid.Column="0"
+                                        VerticalAlignment="Center"
+                                        Classes="Body2"
+                                        Opacity="0.6"
+                                        Text="Debounce" />
+                                    <Grid
+                                        Grid.Column="1"
+                                        ColumnDefinitions="*,Auto"
+                                        ColumnSpacing="12">
+                                        <Slider
+                                            Grid.Column="0"
+                                            Maximum="1000"
+                                            Minimum="0"
+                                            Value="{Binding DebounceMs}" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            MinWidth="52"
+                                            VerticalAlignment="Center"
+                                            Classes="Body2"
+                                            Text="{Binding DebounceMs, StringFormat='{}{0:0} ms'}" />
+                                    </Grid>
+                                </Grid>
+
                                 <!--  Min activation threshold  -->
                                 <Grid
                                     ColumnDefinitions="110,*"

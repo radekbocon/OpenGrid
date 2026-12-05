@@ -55,6 +55,7 @@ public class BassShakerConfiguration
                     MinPercent = input.MinPercent,
                     MaxPercent = input.MaxPercent,
                     DurationMs = input.DurationMs,
+                    DebounceMs = input.DebounceMs,
                     Mappings = input.Mappings
                         .Where(static mapping => mapping is not null)
                         .Select(static mapping => new BassShakerMapping
@@ -104,9 +105,8 @@ public class BassShakerInputSettings
     public double Frequency { get; set; } = 45.0;
     public double MinPercent { get; set; } = 0;
     public double MaxPercent { get; set; } = 100;
-
-    /// <summary>Length of momentary effects, such as a gear shift, in milliseconds.</summary>
     public double DurationMs { get; set; } = 100;
+    public double DebounceMs { get; set; } = 100;
 }
 
 public class BassShakerMapping
