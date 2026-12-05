@@ -17,7 +17,7 @@ public interface IMozaDeviceService : IDisposable
 }
 
 /// <summary>
-/// Owns the serial connections to MOZA devices and drives the wheel RPM LEDs
+/// Owns the serial connections to MOZA devices and drives wheel/button LEDs
 /// from game telemetry when the user opted in.
 /// </summary>
 public sealed class MozaDeviceService : IMozaDeviceService
@@ -71,7 +71,7 @@ public sealed class MozaDeviceService : IMozaDeviceService
 
             var activeDevices = _deviceService.GetPersistedDevices()
                 .OfType<MozaSerialDevice>()
-                .Where(device => device.IsRpmLedActive())
+                .Where(device => device.IsLedActive())
                 .ToList();
 
             foreach (var deviceId in _connections.Keys.Except(activeDevices.Select(x => x.Id)).ToList())
@@ -109,7 +109,7 @@ public sealed class MozaDeviceService : IMozaDeviceService
                 device.DriveLedsWithTelemetry,
                 device.Category);
 
-            if (device.IsRpmLedActive())
+            if (device.IsLedActive())
             {
                 await GetOrCreateConnectionAsync(device).ConfigureAwait(false);
             }
@@ -157,17 +157,23 @@ public sealed class MozaDeviceService : IMozaDeviceService
                 return;
             }
 
-            connection = new MozaConnection(device, OnConnectionStatusChanged, GetInitialFrame);
+            connection = new MozaConnection(device, OnConnectionStatusChanged, GetInitialRpmFrame, GetInitialButtonFrame);
             _connections[device.Id] = connection;
             connection.Open();
             SendLedsToConnection(connection, snapshot);
         }).ConfigureAwait(false);
     }
 
-    private IReadOnlyList<Color> GetInitialFrame(MozaSerialDevice device)
+    private IReadOnlyList<Color> GetInitialRpmFrame(MozaSerialDevice device)
     {
-        return _rpmLedEffectService.GetInitialLeds(device)
+        return _rpmLedEffectService.GetInitialLeds(device.RpmLedCount, device.DefaultLedPresetId, device.LedOverrides)
                ?? Enumerable.Repeat(RpmLedSegment.OffLed, device.RpmLedCount).ToList();
+    }
+
+    private IReadOnlyList<Color> GetInitialButtonFrame(MozaSerialDevice device)
+    {
+        return _rpmLedEffectService.GetInitialLeds(device.ButtonLedCount, device.DefaultButtonLedPresetId, device.ButtonLedOverrides)
+               ?? Enumerable.Repeat(RpmLedSegment.OffLed, device.ButtonLedCount).ToList();
     }
 
     private void RemoveConnection(string deviceId)
@@ -178,6 +184,7 @@ public sealed class MozaDeviceService : IMozaDeviceService
         }
 
         _rpmLedEffectService.Reset(deviceId);
+        _rpmLedEffectService.Reset(GetButtonStateKey(deviceId));
         connection.Close();
         connection.Dispose();
     }
@@ -310,14 +317,38 @@ public sealed class MozaDeviceService : IMozaDeviceService
             return;
         }
 
-        var leds = _rpmLedEffectService.Evaluate(connection.Device, snapshot.Telemetry, snapshot.Game);
-        if (leds is null)
+        if (connection.Device.IsRpmLedActive())
         {
-            return;
+            var rpmLeds = _rpmLedEffectService.Evaluate(
+                connection.Device.Id,
+                connection.Device.RpmLedCount,
+                connection.Device.DefaultLedPresetId,
+                connection.Device.LedOverrides,
+                snapshot.Telemetry,
+                snapshot.Game);
+            if (rpmLeds is not null)
+            {
+                connection.WriteRpmFrame(rpmLeds, connection.Device.RpmLedCount);
+            }
         }
 
-        connection.WriteFrame(leds, connection.Device.RpmLedCount);
+        if (connection.Device.IsButtonLedActive())
+        {
+            var buttonLeds = _rpmLedEffectService.Evaluate(
+                GetButtonStateKey(connection.Device.Id),
+                connection.Device.ButtonLedCount,
+                connection.Device.DefaultButtonLedPresetId,
+                connection.Device.ButtonLedOverrides,
+                snapshot.Telemetry,
+                snapshot.Game);
+            if (buttonLeds is not null)
+            {
+                connection.WriteButtonFrame(buttonLeds, connection.Device.ButtonLedCount);
+            }
+        }
     }
+
+    private static string GetButtonStateKey(string deviceId) => $"{deviceId}:buttons";
 
     public void Dispose()
     {
@@ -356,23 +387,29 @@ public sealed class MozaDeviceService : IMozaDeviceService
     {
         private readonly SerialPort _port;
         private readonly Action<string> _statusChanged;
-        private readonly Func<MozaSerialDevice, IReadOnlyList<Color>> _getInitialFrame;
+        private readonly Func<MozaSerialDevice, IReadOnlyList<Color>> _getInitialRpmFrame;
+        private readonly Func<MozaSerialDevice, IReadOnlyList<Color>> _getInitialButtonFrame;
         private readonly Lock _writeLock = new();
         private DeviceConnectionStatus _status = DeviceConnectionStatus.Disconnected;
-        private byte[]? _lastLedFrame;
-        private uint _lastActiveMask;
+        private byte[]? _lastRpmLedFrame;
+        private uint _lastRpmActiveMask;
+        private byte[]? _lastButtonLedFrame;
+        private uint _lastButtonActiveMask;
         private bool _ledsInitialized;
         private byte? _previousTelemetryMode;
-        private string? _lastColorSignature;
+        private string? _lastRpmColorSignature;
+        private string? _lastButtonColorSignature;
 
         public MozaConnection(
             MozaSerialDevice device,
             Action<string> statusChanged,
-            Func<MozaSerialDevice, IReadOnlyList<Color>> getInitialFrame)
+            Func<MozaSerialDevice, IReadOnlyList<Color>> getInitialRpmFrame,
+            Func<MozaSerialDevice, IReadOnlyList<Color>> getInitialButtonFrame)
         {
             Device = device;
             _statusChanged = statusChanged;
-            _getInitialFrame = getInitialFrame;
+            _getInitialRpmFrame = getInitialRpmFrame;
+            _getInitialButtonFrame = getInitialButtonFrame;
             _port = new SerialPort(device.PortName, MozaProtocol.BaudRate)
             {
                 ReadTimeout = 1000,
@@ -413,7 +450,35 @@ public sealed class MozaDeviceService : IMozaDeviceService
             }
         }
 
-        public void WriteFrame(RpmLedEffectSnapshot snapshot, int totalLedCount)
+        public void WriteRpmFrame(RpmLedEffectSnapshot snapshot, int totalLedCount)
+        {
+            WriteLedFrame(
+                snapshot,
+                totalLedCount,
+                MozaProtocol.WheelRpmLedGroup,
+                ref _lastRpmColorSignature,
+                ref _lastRpmActiveMask,
+                ref _lastRpmLedFrame);
+        }
+
+        public void WriteButtonFrame(RpmLedEffectSnapshot snapshot, int totalLedCount)
+        {
+            WriteLedFrame(
+                snapshot,
+                totalLedCount,
+                MozaProtocol.WheelButtonLedGroup,
+                ref _lastButtonColorSignature,
+                ref _lastButtonActiveMask,
+                ref _lastButtonLedFrame);
+        }
+
+        private void WriteLedFrame(
+            RpmLedEffectSnapshot snapshot,
+            int totalLedCount,
+            byte ledGroup,
+            ref string? lastColorSignature,
+            ref uint lastActiveMask,
+            ref byte[]? lastLedFrame)
         {
             lock (_writeLock)
             {
@@ -428,15 +493,15 @@ public sealed class MozaDeviceService : IMozaDeviceService
 
                 try
                 {
-                    ApplyRpmColors(snapshot.Leds, totalLedCount);
+                    ApplyColors(snapshot.Leds, totalLedCount, ledGroup, ref lastColorSignature);
 
                     var activeMask = snapshot.LightsOn ? BuildMask(snapshot.Leds) : 0u;
 
                     // At zero RPM, send the all-off frame only once when the bar
                     // drains. Continuous zero frames keep the wheel in the live LED
                     // pipeline with nothing lit, hiding the configured LED colours.
-                    var repeatedIdleFrame = activeMask == 0 && _lastActiveMask == 0;
-                    _lastActiveMask = activeMask;
+                    var repeatedIdleFrame = activeMask == 0 && lastActiveMask == 0;
+                    lastActiveMask = activeMask;
 
                     if (repeatedIdleFrame)
                     {
@@ -444,17 +509,11 @@ public sealed class MozaDeviceService : IMozaDeviceService
                     }
 
                     var mask = activeMask > ushort.MaxValue ? ushort.MaxValue : (ushort)activeMask;
-                    var rpmFrame = MozaProtocol.BuildWheelRpmLedFrameLegacy(mask);
+                    var frame = MozaProtocol.BuildWheelLedFrameLegacy(mask, ledGroup);
 
-                    // Do not feed group 0x01 (button telemetry). The wheel switches its
-                    // RGB buttons to the live buffer when it sees that frame, but this
-                    // service only loads colours into the RPM group (0x00). With no
-                    // group-1 colour data the buttons render black. OpenGrid owns the
-                    // RPM strip only; leave button LEDs to the wheel / Pit House.
-
-                    if (!rpmFrame.AsSpan().SequenceEqual(_lastLedFrame))
+                    if (!frame.AsSpan().SequenceEqual(lastLedFrame))
                     {
-                        _lastLedFrame = rpmFrame;
+                        lastLedFrame = frame;
                     }
 
                     if (!_port.IsOpen)
@@ -464,7 +523,7 @@ public sealed class MozaDeviceService : IMozaDeviceService
 
                     if (_port.IsOpen)
                     {
-                        _port.Write(rpmFrame, 0, rpmFrame.Length);
+                        _port.Write(frame, 0, frame.Length);
                     }
                 }
                 catch (Exception ex) when
@@ -495,7 +554,7 @@ public sealed class MozaDeviceService : IMozaDeviceService
         /// volatile live colour buffer. This is the boxflat startup step that
         /// makes the bitmask frames light up in the configured colours.
         /// </summary>
-        private void ApplyRpmColors(IEnumerable<Color> leds, int totalLedCount)
+        private void ApplyColors(IEnumerable<Color> leds, int totalLedCount, byte ledGroup, ref string? lastColorSignature)
         {
             if (!_port.IsOpen)
             {
@@ -504,7 +563,7 @@ public sealed class MozaDeviceService : IMozaDeviceService
 
             var colors = RpmLedSegment.BuildColors(leds, totalLedCount);
             var signature = Convert.ToHexString(colors);
-            if (signature == _lastColorSignature)
+            if (signature == lastColorSignature)
             {
                 return;
             }
@@ -512,10 +571,10 @@ public sealed class MozaDeviceService : IMozaDeviceService
             var ledCount = colors.Length / 3;
             for (var start = 0; start < ledCount; start += 5)
             {
-                WriteRaw(MozaProtocol.BuildWheelRpmColorChunkFrame(start, colors));
+                WriteRaw(MozaProtocol.BuildWheelColorChunkFrame(start, colors, ledGroup));
             }
 
-            _lastColorSignature = signature;
+            lastColorSignature = signature;
         }
 
         private static uint BuildMask(IEnumerable<Color> leds)
@@ -537,11 +596,9 @@ public sealed class MozaDeviceService : IMozaDeviceService
         }
 
         /// <summary>
-        /// The wheel's RPM live LED frame buffer is volatile. Match boxflat's
-        /// startup order: all-off RPM frame, telemetry mode on, then the configured
-        /// RPM colours. Only after that do the telemetry bitmasks light LEDs.
-        /// The button group is deliberately not touched: feeding it would take over
-        /// the RGB buttons without the matching group-1 colour data and go dark.
+        /// The wheel's live LED frame buffer is volatile. Match boxflat's
+        /// startup order: clear frames, telemetry mode on, then configured
+        /// colours. Only after that do telemetry bitmasks light LEDs.
         /// </summary>
         private void InitializeWheelLeds()
         {
@@ -568,7 +625,15 @@ public sealed class MozaDeviceService : IMozaDeviceService
                     Log.Debug("Could not read MOZA wheel telemetry mode on {Port}", Device.PortName);
                 }
 
-                WriteRaw(MozaProtocol.BuildWheelRpmLedFrameLegacy(0));
+                if (Device.IsRpmLedActive())
+                {
+                    WriteRaw(MozaProtocol.BuildWheelLedFrameLegacy(0, MozaProtocol.WheelRpmLedGroup));
+                }
+
+                if (Device.IsButtonLedActive())
+                {
+                    WriteRaw(MozaProtocol.BuildWheelLedFrameLegacy(0, MozaProtocol.WheelButtonLedGroup));
+                }
 
                 if (_previousTelemetryMode is { } previousMode &&
                     previousMode != MozaProtocol.WheelTelemetryModeActive)
@@ -589,7 +654,15 @@ public sealed class MozaDeviceService : IMozaDeviceService
                     Log.Debug("Requested telemetry LED mode on {Port}", Device.PortName);
                 }
 
-                ApplyRpmColors(_getInitialFrame(Device), Device.RpmLedCount);
+                if (Device.IsRpmLedActive())
+                {
+                    ApplyColors(_getInitialRpmFrame(Device), Device.RpmLedCount, MozaProtocol.WheelRpmLedGroup, ref _lastRpmColorSignature);
+                }
+
+                if (Device.IsButtonLedActive())
+                {
+                    ApplyColors(_getInitialButtonFrame(Device), Device.ButtonLedCount, MozaProtocol.WheelButtonLedGroup, ref _lastButtonColorSignature);
+                }
             }
             catch (Exception ex)
             {
@@ -803,11 +876,14 @@ public sealed class MozaDeviceService : IMozaDeviceService
 
             // A disconnected port must be initialized from scratch on reconnect:
             // the wheel's live colour buffer is volatile.
-            _lastLedFrame = null;
-            _lastActiveMask = 0;
+            _lastRpmLedFrame = null;
+            _lastRpmActiveMask = 0;
+            _lastButtonLedFrame = null;
+            _lastButtonActiveMask = 0;
             _ledsInitialized = false;
             _previousTelemetryMode = null;
-            _lastColorSignature = null;
+            _lastRpmColorSignature = null;
+            _lastButtonColorSignature = null;
 
             SetStatus(DeviceConnectionStatus.Disconnected);
         }

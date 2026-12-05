@@ -29,6 +29,7 @@ public partial class MozaDeviceItemViewModel : DeviceItemViewModel
     public string Category => (Device as MozaSerialDevice)?.Category.ToString() ?? "-";
 
     public DevicePresetSettingsViewModel PresetSettings { get; }
+    public DevicePresetSettingsViewModel ButtonPresetSettings { get; }
 
     [ObservableProperty]
     private bool _driveLedsWithTelemetry;
@@ -41,6 +42,18 @@ public partial class MozaDeviceItemViewModel : DeviceItemViewModel
     private string? _ledCountWarning;
 
     public bool HasLedCountMismatch => LedCountWarning is not null;
+
+    [ObservableProperty]
+    private bool _driveButtonLedsWithTelemetry;
+
+    [ObservableProperty]
+    private int _buttonLedCount = 10;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasButtonLedCountMismatch))]
+    private string? _buttonLedCountWarning;
+
+    public bool HasButtonLedCountMismatch => ButtonLedCountWarning is not null;
 
     public MozaDeviceItemViewModel(
         IDeviceService deviceService,
@@ -61,6 +74,15 @@ public partial class MozaDeviceItemViewModel : DeviceItemViewModel
             OnPresetSettingsChanged,
             AddOverride,
             RemoveOverride);
+
+        ButtonPresetSettings = new DevicePresetSettingsViewModel(
+            carConfigService,
+            static id => new LedPresetOverride { PresetId = id },
+            OnButtonPresetSettingsChanged,
+            AddButtonOverride,
+            RemoveButtonOverride,
+            itemsLocationHint: "Presets are created and edited on the Presets page.",
+            emptyOverridesHint: "No game or car overrides configured. The default preset will be used for button LEDs.");
     }
 
     protected override void InitDevice(IDevice device)
@@ -73,18 +95,24 @@ public partial class MozaDeviceItemViewModel : DeviceItemViewModel
             LedCount = Math.Clamp(serialDevice.RpmLedCount, 1, MaxLeds);
             serialDevice.RpmLedCount = LedCount;
 
-            PresetSettings.Initialize(
-                _presetService.GetAll().Select(x => new PresetOption(x)),
-                serialDevice.DefaultLedPresetId,
-                serialDevice.LedOverrides);
+            DriveButtonLedsWithTelemetry = serialDevice.DriveButtonLedsWithTelemetry;
+            ButtonLedCount = Math.Clamp(serialDevice.ButtonLedCount, 1, MaxLeds);
+            serialDevice.ButtonLedCount = ButtonLedCount;
+
+            var presets = _presetService.GetAll().Select(x => new PresetOption(x)).ToList();
+            PresetSettings.Initialize(presets, serialDevice.DefaultLedPresetId, serialDevice.LedOverrides);
+            ButtonPresetSettings.Initialize(presets, serialDevice.DefaultButtonLedPresetId, serialDevice.ButtonLedOverrides);
             RefreshLedCountWarning();
+            RefreshButtonLedCountWarning();
 
             _mozaDeviceService.ConfigureDeviceAsync(serialDevice).FireAndForgetSafe();
         }
         else
         {
             DriveLedsWithTelemetry = false;
+            DriveButtonLedsWithTelemetry = false;
             PresetSettings.Initialize([], null, []);
+            ButtonPresetSettings.Initialize([], null, []);
         }
 
         OnPropertyChanged(nameof(PortName));
@@ -109,6 +137,22 @@ public partial class MozaDeviceItemViewModel : DeviceItemViewModel
 
         SaveAndConfigure();
         RefreshLedCountWarning();
+    }
+
+    partial void OnDriveButtonLedsWithTelemetryChanged(bool value)
+    {
+        SaveAndConfigure();
+    }
+
+    partial void OnButtonLedCountChanged(int value)
+    {
+        if (_isInitializing || !_isInitialized)
+        {
+            return;
+        }
+
+        SaveAndConfigure();
+        RefreshButtonLedCountWarning();
     }
 
     protected override void OnDeviceSettingsChanged()
@@ -136,6 +180,26 @@ public partial class MozaDeviceItemViewModel : DeviceItemViewModel
         }
     }
 
+    private void AddButtonOverride(PresetOverride presetOverride)
+    {
+        if (presetOverride is LedPresetOverride ledOverride &&
+            Device is MozaSerialDevice serialDevice)
+        {
+            serialDevice.ButtonLedOverrides.Add(ledOverride);
+            RefreshButtonLedCountWarning();
+        }
+    }
+
+    private void RemoveButtonOverride(PresetOverride presetOverride)
+    {
+        if (presetOverride is LedPresetOverride ledOverride &&
+            Device is MozaSerialDevice serialDevice)
+        {
+            serialDevice.ButtonLedOverrides.Remove(ledOverride);
+            RefreshButtonLedCountWarning();
+        }
+    }
+
     private void OnPresetSettingsChanged()
     {
         if (Device is not MozaSerialDevice serialDevice)
@@ -149,6 +213,19 @@ public partial class MozaDeviceItemViewModel : DeviceItemViewModel
         RefreshLedCountWarning();
     }
 
+    private void OnButtonPresetSettingsChanged()
+    {
+        if (Device is not MozaSerialDevice serialDevice)
+        {
+            return;
+        }
+
+        serialDevice.DefaultButtonLedPresetId = ButtonPresetSettings.SelectedPresetId;
+        _rpmLedEffectService.Reset($"{serialDevice.Id}:buttons");
+        SaveAndConfigure();
+        RefreshButtonLedCountWarning();
+    }
+
     private void RefreshLedCountWarning()
     {
         if (Device is not IRpmLedTelemetryDevice ledDevice)
@@ -157,22 +234,38 @@ public partial class MozaDeviceItemViewModel : DeviceItemViewModel
             return;
         }
 
-        var presetIds = new[] { ledDevice.DefaultLedPresetId }
-            .Concat(ledDevice.LedOverrides.Select(static x => x.PresetId))
+        LedCountWarning = BuildLedCountWarning(ledDevice.DefaultLedPresetId, ledDevice.LedOverrides, LedCount);
+    }
+
+    private void RefreshButtonLedCountWarning()
+    {
+        if (Device is not MozaSerialDevice serialDevice)
+        {
+            ButtonLedCountWarning = null;
+            return;
+        }
+
+        ButtonLedCountWarning = BuildLedCountWarning(serialDevice.DefaultButtonLedPresetId, serialDevice.ButtonLedOverrides, ButtonLedCount);
+    }
+
+    private string? BuildLedCountWarning(string? defaultPresetId, IEnumerable<LedPresetOverride> overrides, int ledCount)
+    {
+        var presetIds = new[] { defaultPresetId }
+            .Concat(overrides.Select(static x => x.PresetId))
             .OfType<string>()
             .Distinct(StringComparer.OrdinalIgnoreCase);
 
         var mismatches = presetIds
             .Select(_presetService.GetById)
             .OfType<LedPreset>()
-            .Where(preset => preset.Configuration.LedCount != LedCount)
+            .Where(preset => preset.Configuration.LedCount != ledCount)
             .Select(preset => $"'{preset.Name}' ({preset.Configuration.LedCount} LEDs)")
             .ToList();
 
-        LedCountWarning = mismatches.Count == 0
+        return mismatches.Count == 0
             ? null
             : $"Assigned presets use a different LED count: {string.Join(", ", mismatches)}. " +
-              $"Frames will be resized to {LedCount} LEDs.";
+              $"Frames will be resized to {ledCount} LEDs.";
     }
 
     private void SaveAndConfigure()
@@ -187,6 +280,8 @@ public partial class MozaDeviceItemViewModel : DeviceItemViewModel
 
         serialDevice.DriveLedsWithTelemetry = DriveLedsWithTelemetry;
         serialDevice.RpmLedCount = Math.Clamp(LedCount, 1, MaxLeds);
+        serialDevice.DriveButtonLedsWithTelemetry = DriveButtonLedsWithTelemetry;
+        serialDevice.ButtonLedCount = Math.Clamp(ButtonLedCount, 1, MaxLeds);
         DeviceService.SaveDevice(serialDevice);
         _mozaDeviceService.ConfigureDeviceAsync(serialDevice).FireAndForgetSafe();
     }

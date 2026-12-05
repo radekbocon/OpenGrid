@@ -15,8 +15,21 @@ public interface IRpmLedEffectService : IDisposable
         TelemetryRecord? telemetry,
         SteamGame? game = null);
 
+    RpmLedEffectSnapshot? Evaluate(
+        string deviceId,
+        int ledCount,
+        string? defaultPresetId,
+        IEnumerable<PresetOverride> overrides,
+        TelemetryRecord? telemetry,
+        SteamGame? game = null);
+
     /// <summary>First frame of the default preset, used when opening a connection.</summary>
     IReadOnlyList<Color>? GetInitialLeds(IRpmLedTelemetryDevice device);
+
+    IReadOnlyList<Color>? GetInitialLeds(
+        int ledCount,
+        string? defaultPresetId,
+        IEnumerable<PresetOverride> overrides);
 
     void Reset(string deviceId);
 }
@@ -55,20 +68,33 @@ public sealed class RpmLedEffectService : IRpmLedEffectService
         SteamGame? game = null)
     {
         ArgumentNullException.ThrowIfNull(device);
+        return Evaluate(device.Id, device.RpmLedCount, device.DefaultLedPresetId, device.LedOverrides, telemetry, game);
+    }
+
+    public RpmLedEffectSnapshot? Evaluate(
+        string deviceId,
+        int ledCount,
+        string? defaultPresetId,
+        IEnumerable<PresetOverride> overrides,
+        TelemetryRecord? telemetry,
+        SteamGame? game = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(deviceId);
+        ArgumentNullException.ThrowIfNull(overrides);
 
         if (telemetry is null)
         {
             return null;
         }
 
-        var preset = device.LedOverrides.ResolvePreset(
-            device.DefaultLedPresetId,
+        var preset = overrides.ResolvePreset(
+            defaultPresetId,
             game?.AppId,
             telemetry.Car.Name,
             _presetService.GetById);
 
-        var (leds, flickerFrame) = ResolveLeds(preset, telemetry, device.RpmLedCount);
-        var lightsOn = ResolveLightsOn(device.Id, flickerFrame);
+        var (leds, flickerFrame) = ResolveLeds(preset, telemetry, ledCount);
+        var lightsOn = ResolveLightsOn(deviceId, flickerFrame);
 
         return new RpmLedEffectSnapshot(leds, lightsOn);
     }
@@ -76,14 +102,23 @@ public sealed class RpmLedEffectService : IRpmLedEffectService
     public IReadOnlyList<Color>? GetInitialLeds(IRpmLedTelemetryDevice device)
     {
         ArgumentNullException.ThrowIfNull(device);
+        return GetInitialLeds(device.RpmLedCount, device.DefaultLedPresetId, device.LedOverrides);
+    }
 
-        var preset = device.LedOverrides.ResolvePreset(
-            device.DefaultLedPresetId,
+    public IReadOnlyList<Color>? GetInitialLeds(
+        int ledCount,
+        string? defaultPresetId,
+        IEnumerable<PresetOverride> overrides)
+    {
+        ArgumentNullException.ThrowIfNull(overrides);
+
+        var preset = overrides.ResolvePreset(
+            defaultPresetId,
             null,
             null,
             _presetService.GetById);
 
-        var leds = Enumerable.Repeat(RpmLedSegment.OffLed, device.RpmLedCount).ToList();
+        var leds = Enumerable.Repeat(RpmLedSegment.OffLed, ledCount).ToList();
         var hasEnabledEffect = false;
 
         foreach (var effect in preset?.Configuration.Effects ?? [])
@@ -96,7 +131,7 @@ public sealed class RpmLedEffectService : IRpmLedEffectService
             if (effect.Type == LedEffectType.Rpm)
             {
                 hasEnabledEffect = true;
-                var firstFrame = RpmLedSegment.Normalize(effect.RpmSegments, device.RpmLedCount)
+                var firstFrame = RpmLedSegment.Normalize(effect.RpmSegments, ledCount)
                     .FirstOrDefault();
                 if (firstFrame is not null)
                 {

@@ -30,6 +30,7 @@ public static class MozaProtocol
     public const byte WheelRpmColorsCommand = 0x19;
     public const byte WheelRpmBitmaskCommand = 0x1A;
     public const byte WheelRpmLedGroup = 0x00;
+    public const byte WheelButtonLedGroup = 0x01;
 
     public const byte WheelTelemetryModeCommand = 0x1C;
     public const byte WheelTelemetryModeActive = 0x01;
@@ -83,11 +84,17 @@ public static class MozaProtocol
     /// Legacy 2-byte RPM bitmask used by older wheels and by boxflat's
     /// wheel-send-rpm-telemetry command.
     /// </summary>
-    public static byte[] BuildWheelRpmLedFrameLegacy(ushort activeMask)
+    public static byte[] BuildWheelRpmLedFrameLegacy(ushort activeMask) =>
+        BuildWheelLedFrameLegacy(activeMask, WheelRpmLedGroup);
+
+    /// <summary>
+    /// Legacy 2-byte LED bitmask used by wheels for live LED telemetry.
+    /// </summary>
+    public static byte[] BuildWheelLedFrameLegacy(ushort activeMask, byte ledGroup)
     {
         Span<byte> payload = stackalloc byte[4];
         payload[0] = WheelRpmBitmaskCommand;
-        payload[1] = WheelRpmLedGroup;
+        payload[1] = ledGroup;
         BinaryPrimitives.WriteUInt16LittleEndian(payload[2..], activeMask);
 
         return BuildFrame(WheelWriteGroup, WheelDeviceId, payload);
@@ -97,11 +104,19 @@ public static class MozaProtocol
     /// Writes a five-LED live colour chunk. Unused slots use index 0xFF; zero
     /// padding would be interpreted as "LED 0 = black" by the firmware.
     /// </summary>
-    public static byte[] BuildWheelRpmColorChunkFrame(int startIndex, ReadOnlySpan<byte> colors)
+    public static byte[] BuildWheelRpmColorChunkFrame(int startIndex, ReadOnlySpan<byte> colors) =>
+        BuildWheelColorChunkFrame(startIndex, colors, WheelRpmLedGroup);
+
+    /// <summary>
+    /// Writes a five-LED live colour chunk for the specified LED group.
+    /// Unused slots use index 0xFF; zero padding would be interpreted as
+    /// "LED 0 = black" by the firmware.
+    /// </summary>
+    public static byte[] BuildWheelColorChunkFrame(int startIndex, ReadOnlySpan<byte> colors, byte ledGroup)
     {
         Span<byte> payload = stackalloc byte[2 + 5 * 4];
         payload[0] = WheelRpmColorsCommand;
-        payload[1] = WheelRpmLedGroup;
+        payload[1] = ledGroup;
 
         for (var i = 0; i < 5; i++)
         {
