@@ -132,28 +132,35 @@
                     VerticalAlignment="Center"
                     Classes="Subtitle1"
                     Opacity="0.6"
-                    Text="Drive Wheel LEDs" />
+                    Text="Telemetry LEDs" />
                 <ToggleSwitch
                     Grid.Column="1"
                     VerticalAlignment="Center"
                     IsChecked="{Binding DriveLedsWithTelemetry}" />
             </Grid>
 
-            <TextBlock
-                Margin="140,0,0,0"
-                Classes="Caption"
-                Opacity="0.6"
-                Text="LED effects are defined by the preset assigned below."
-                TextWrapping="Wrap" />
-
-            <!--  Physical LED count  -->
+            <!--  Button LEDs toggle  -->
             <Grid ColumnDefinitions="140,*" ColumnSpacing="12">
                 <TextBlock
                     Grid.Column="0"
                     VerticalAlignment="Center"
                     Classes="Subtitle1"
                     Opacity="0.6"
-                    Text="LEDs per frame" />
+                    Text="Button LEDs" />
+                <ToggleSwitch
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    IsChecked="{Binding DriveButtonLedsWithTelemetry}" />
+            </Grid>
+
+            <!--  Telemetry LED count  -->
+            <Grid ColumnDefinitions="140,*" ColumnSpacing="12">
+                <TextBlock
+                    Grid.Column="0"
+                    VerticalAlignment="Center"
+                    Classes="Subtitle1"
+                    Opacity="0.6"
+                    Text="Telemetry LEDs" />
                 <ComboBox
                     Grid.Column="1"
                     MinWidth="100"
@@ -171,9 +178,7 @@
                 CornerRadius="4"
                 IsVisible="{Binding HasLedCountMismatch}">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <avalonia:MaterialIcon
-                        Foreground="{DynamicResource MaterialValidationErrorBrush}"
-                        Kind="AlertCircle" />
+                    <avalonia:MaterialIcon Foreground="{DynamicResource MaterialValidationErrorBrush}" Kind="AlertCircle" />
                     <TextBlock
                         Classes="Body2"
                         Foreground="{DynamicResource MaterialValidationErrorBrush}"
@@ -182,39 +187,6 @@
                 </StackPanel>
             </Border>
 
-            <Rectangle Height="1" Fill="{DynamicResource MaterialDividerBrush}" />
-
-            <TextBlock Classes="Headline6" Text="RPM LED Presets" />
-
-            <controls:DevicePresetSettingsView DataContext="{Binding PresetSettings}" />
-
-            <Rectangle Height="1" Fill="{DynamicResource MaterialDividerBrush}" />
-
-            <TextBlock Classes="Headline6" Text="Button LED Configuration" />
-
-            <Rectangle Height="1" Fill="{DynamicResource MaterialDividerBrush}" />
-
-            <!--  Button LEDs toggle  -->
-            <Grid ColumnDefinitions="140,*" ColumnSpacing="12">
-                <TextBlock
-                    Grid.Column="0"
-                    VerticalAlignment="Center"
-                    Classes="Subtitle1"
-                    Opacity="0.6"
-                    Text="Drive Button LEDs" />
-                <ToggleSwitch
-                    Grid.Column="1"
-                    VerticalAlignment="Center"
-                    IsChecked="{Binding DriveButtonLedsWithTelemetry}" />
-            </Grid>
-
-            <TextBlock
-                Margin="140,0,0,0"
-                Classes="Caption"
-                Opacity="0.6"
-                Text="Button LEDs use MOZA's 10 logical button-LED slots (group 0x01). 6-button wheels map buttons across these slots, so keep this at 10 and configure the preset as 10 LEDs, then set colors for the slots that correspond to your physical buttons."
-                TextWrapping="Wrap" />
-
             <!--  Button LED count  -->
             <Grid ColumnDefinitions="140,*" ColumnSpacing="12">
                 <TextBlock
@@ -222,7 +194,7 @@
                     VerticalAlignment="Center"
                     Classes="Subtitle1"
                     Opacity="0.6"
-                    Text="Button LEDs per frame" />
+                    Text="Button LEDs" />
                 <ComboBox
                     Grid.Column="1"
                     MinWidth="100"
@@ -240,9 +212,7 @@
                 CornerRadius="4"
                 IsVisible="{Binding HasButtonLedCountMismatch}">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <avalonia:MaterialIcon
-                        Foreground="{DynamicResource MaterialValidationErrorBrush}"
-                        Kind="AlertCircle" />
+                    <avalonia:MaterialIcon Foreground="{DynamicResource MaterialValidationErrorBrush}" Kind="AlertCircle" />
                     <TextBlock
                         Classes="Body2"
                         Foreground="{DynamicResource MaterialValidationErrorBrush}"
@@ -253,7 +223,13 @@
 
             <Rectangle Height="1" Fill="{DynamicResource MaterialDividerBrush}" />
 
-            <TextBlock Classes="Headline6" Text="Button LED Presets" />
+            <TextBlock Classes="Headline6" Text="Telemetry Presets" />
+
+            <controls:DevicePresetSettingsView DataContext="{Binding PresetSettings}" />
+
+            <Rectangle Height="1" Fill="{DynamicResource MaterialDividerBrush}" />
+
+            <TextBlock Classes="Headline6" Text="Button Presets" />
 
             <controls:DevicePresetSettingsView DataContext="{Binding ButtonPresetSettings}" />
 

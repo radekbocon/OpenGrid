@@ -67,8 +67,6 @@
             Text="{Binding ItemsLocationHint}"
             TextWrapping="Wrap" />
 
-        <Rectangle Height="1" Fill="{DynamicResource MaterialDividerBrush}" />
-
         <!--  Game and car overrides  -->
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
             <StackPanel Spacing="2">
@@ -96,9 +94,7 @@
                         Padding="8"
                         Background="{DynamicResource MaterialTextFieldBoxBackgroundBrush}"
                         CornerRadius="4">
-                        <Grid
-                            ColumnDefinitions="*,*,1.3*,Auto"
-                            ColumnSpacing="8">
+                        <Grid ColumnDefinitions="*,*,1.3*,Auto" ColumnSpacing="8">
                             <StackPanel
                                 Grid.Column="0"
                                 VerticalAlignment="Center"
