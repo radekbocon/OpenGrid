@@ -2,7 +2,6 @@ using System.Collections;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using OpenGrid.Models;
 
 namespace OpenGrid.ViewModels;
@@ -56,15 +55,6 @@ public sealed partial class PitLimiterLedEffectViewModel : LedEffectViewModel, I
             Leds.RemoveAt(Leds.Count - 1);
         }
         _effect.StaticLeds = Leds.Select(static x => x.Color).ToList();
-    }
-
-    [RelayCommand] private void FillRed() => SetAll(LedColorPalette.Red);
-    [RelayCommand] private void ClearAll() => SetAll(RpmLedSegment.OffLed);
-
-    private void SetAll(Avalonia.Media.Color color)
-    {
-        foreach (var led in Leds) led.Color = color;
-        Save();
     }
 
     partial void OnFlickerChanged(bool value) => Save();

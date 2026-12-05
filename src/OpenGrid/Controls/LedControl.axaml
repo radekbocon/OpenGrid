@@ -1,0 +1,50 @@
+<UserControl
+    x:Class="OpenGrid.Controls.LedControl"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:OpenGrid.Controls"
+    xmlns:vm="using:OpenGrid.ViewModels"
+    x:Name="Root"
+    x:DataType="controls:LedControl">
+
+    <StackPanel Orientation="Horizontal" Spacing="8">
+        <ItemsControl ItemsSource="{Binding Leds, ElementName=Root}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" Spacing="2" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:RpmLedCellViewModel">
+                    <ColorPicker
+                        Width="24"
+                        Height="24"
+                        MinWidth="24"
+                        Margin="0"
+                        HorizontalAlignment="Center"
+                        CornerRadius="4"
+                        IsAlphaEnabled="False"
+                        ToolTip.Tip="Black turns this LED off"
+                        Color="{Binding Color, Mode=TwoWay}" />
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Button
+            Padding="10,4"
+            VerticalAlignment="Center"
+            Click="OnFillColorClick"
+            Content="Fill Color"
+            Theme="{StaticResource MaterialOutlineButton}" />
+
+        <ColorPicker
+            Width="28"
+            Height="28"
+            MinWidth="28"
+            VerticalAlignment="Center"
+            CornerRadius="4"
+            IsAlphaEnabled="False"
+            ToolTip.Tip="Choose the color to fill the whole LED frame"
+            Color="{Binding FillColor, ElementName=Root, Mode=TwoWay}" />
+    </StackPanel>
+</UserControl>

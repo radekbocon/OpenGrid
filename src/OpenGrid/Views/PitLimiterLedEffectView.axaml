@@ -2,6 +2,7 @@
     x:Class="OpenGrid.Views.PitLimiterLedEffectView"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:OpenGrid.Controls"
     xmlns:vm="using:OpenGrid.ViewModels"
     x:DataType="vm:PitLimiterLedEffectViewModel">
 
@@ -12,46 +13,14 @@
             Text="Shows a static frame while the pit/speed limiter is active (telemetry-dependent). Black turns an LED off."
             TextWrapping="Wrap" />
 
-        <Grid ColumnDefinitions="110,*,Auto,Auto" ColumnSpacing="12">
+        <Grid ColumnDefinitions="110,*" ColumnSpacing="12">
             <TextBlock
                 Grid.Column="0"
                 VerticalAlignment="Center"
                 Classes="Body2"
                 Opacity="0.6"
                 Text="Frame" />
-            <ItemsControl Grid.Column="1" ItemsSource="{Binding Leds}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <StackPanel Orientation="Horizontal" Spacing="2" />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:RpmLedCellViewModel">
-                        <ColorPicker
-                            Width="24"
-                            Height="24"
-                            MinWidth="24"
-                            Margin="0"
-                            HorizontalAlignment="Center"
-                            CornerRadius="4"
-                            IsAlphaEnabled="False"
-                            ToolTip.Tip="Black turns this LED off"
-                            Color="{Binding Color, Mode=TwoWay}" />
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <Button
-                Grid.Column="2"
-                Padding="10,4"
-                Command="{Binding FillRedCommand}"
-                Content="Fill red"
-                Theme="{StaticResource MaterialOutlineButton}" />
-            <Button
-                Grid.Column="3"
-                Padding="10,4"
-                Command="{Binding ClearAllCommand}"
-                Content="Clear"
-                Theme="{StaticResource MaterialOutlineButton}" />
+            <controls:LedControl Grid.Column="1" Leds="{Binding Leds}" />
         </Grid>
 
         <Grid ColumnDefinitions="110,*" ColumnSpacing="12">
