@@ -210,8 +210,40 @@
                                     </Grid>
                                 </Grid>
 
+                                <!--  Duration (momentary effects)  -->
+                                <Grid
+                                    ColumnDefinitions="110,*"
+                                    ColumnSpacing="12"
+                                    IsVisible="{Binding UsesDuration}">
+                                    <TextBlock
+                                        Grid.Column="0"
+                                        VerticalAlignment="Center"
+                                        Classes="Body2"
+                                        Opacity="0.6"
+                                        Text="Duration" />
+                                    <Grid
+                                        Grid.Column="1"
+                                        ColumnDefinitions="*,Auto"
+                                        ColumnSpacing="12">
+                                        <Slider
+                                            Grid.Column="0"
+                                            Maximum="500"
+                                            Minimum="10"
+                                            Value="{Binding DurationMs}" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            MinWidth="44"
+                                            VerticalAlignment="Center"
+                                            Classes="Body2"
+                                            Text="{Binding DurationMs, StringFormat='{}{0:0} ms'}" />
+                                    </Grid>
+                                </Grid>
+
                                 <!--  Min activation threshold  -->
-                                <Grid ColumnDefinitions="110,*" ColumnSpacing="12">
+                                <Grid
+                                    ColumnDefinitions="110,*"
+                                    ColumnSpacing="12"
+                                    IsVisible="{Binding UsesActivationThresholds}">
                                     <TextBlock
                                         Grid.Column="0"
                                         VerticalAlignment="Center"
@@ -237,7 +269,10 @@
                                 </Grid>
 
                                 <!--  Max activation threshold  -->
-                                <Grid ColumnDefinitions="110,*" ColumnSpacing="12">
+                                <Grid
+                                    ColumnDefinitions="110,*"
+                                    ColumnSpacing="12"
+                                    IsVisible="{Binding UsesActivationThresholds}">
                                     <TextBlock
                                         Grid.Column="0"
                                         VerticalAlignment="Center"

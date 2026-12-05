@@ -21,6 +21,9 @@ internal sealed class BassShakerOutput : IDisposable
     private volatile InputChannel[] _channels;
     private double _deviceVolume;
     private IReadOnlyList<BassShakerInputSettings> _inputSettings;
+    private Gear _lastGear;
+    private string? _lastCarName;
+    private bool _hasLastTelemetry;
 
     public BassShakerOutput(string deviceId, double deviceVolume, IReadOnlyList<BassShakerInputSettings> inputs)
     {
@@ -104,8 +107,26 @@ internal sealed class BassShakerOutput : IDisposable
 
     public void ApplyTelemetry(TelemetryRecord telemetry)
     {
+        var carChanged = _hasLastTelemetry &&
+            !string.Equals(_lastCarName, telemetry.Car.Name, StringComparison.Ordinal);
+        var gearChanged = _hasLastTelemetry && !carChanged && _lastGear != telemetry.CurrentGear;
+
+        _lastGear = telemetry.CurrentGear;
+        _lastCarName = telemetry.Car.Name;
+        _hasLastTelemetry = true;
+
         foreach (var channel in _channels)
         {
+            if (channel.Settings.Input == TelemetryInput.GearShift)
+            {
+                if (gearChanged && channel.Settings.IsEnabled)
+                {
+                    Volatile.Write(ref channel.ImpulseRemaining, channel.Settings.DurationMs / 1000.0);
+                }
+
+                continue;
+            }
+
             var normalized = TelemetryInputResolver.GetNormalized(channel.Settings, channel.Mapping.Wheels, telemetry);
             Volatile.Write(ref channel.Normalized, normalized);
         }
@@ -113,9 +134,12 @@ internal sealed class BassShakerOutput : IDisposable
 
     public void ClearTelemetry()
     {
+        _hasLastTelemetry = false;
+
         foreach (var channel in _channels)
         {
             Volatile.Write(ref channel.Normalized, 0);
+            Volatile.Write(ref channel.ImpulseRemaining, 0);
         }
     }
 
@@ -140,7 +164,7 @@ internal sealed class BassShakerOutput : IDisposable
             foreach (var channel in channels)
             {
                 var targetGain = channel.Settings.IsEnabled
-                    ? channel.Settings.Volume * Volatile.Read(ref channel.Normalized)
+                    ? channel.Settings.Volume * ReadInputGain(channel)
                     : 0;
                 channel.SmoothedGain += (targetGain - channel.SmoothedGain) * _smoothingAlpha;
                 channel.Phase += TwoPi * channel.Settings.Frequency / _sampleRate;
@@ -174,6 +198,48 @@ internal sealed class BassShakerOutput : IDisposable
         }
 
         SDL.PutAudioStreamData(stream, MemoryMarshal.Cast<float, byte>(buffer.AsSpan(0, sampleCount)), sampleCount * sizeof(float));
+    }
+
+    private double ReadInputGain(InputChannel channel)
+    {
+        if (channel.Settings.Input != TelemetryInput.GearShift)
+        {
+            return Volatile.Read(ref channel.Normalized);
+        }
+
+        var remaining = ConsumeImpulse(channel);
+        if (remaining <= 0)
+        {
+            return 0;
+        }
+
+        var duration = channel.Settings.DurationMs / 1000.0;
+        return duration > 0 ? Math.Clamp(remaining / duration, 0, 1) : 0;
+    }
+
+    /// <summary>
+    /// Advances the impulse envelope by one sample. Uses compare-exchange so a
+    /// gear shift that arrives while the audio thread is advancing the envelope
+    /// is not lost.
+    /// </summary>
+    private double ConsumeImpulse(InputChannel channel)
+    {
+        var step = 1.0 / _sampleRate;
+
+        while (true)
+        {
+            var remaining = Volatile.Read(ref channel.ImpulseRemaining);
+            if (remaining <= 0)
+            {
+                return 0;
+            }
+
+            var next = Math.Max(0, remaining - step);
+            if (Interlocked.CompareExchange(ref channel.ImpulseRemaining, next, remaining) == remaining)
+            {
+                return next;
+            }
+        }
     }
 
     private static InputChannel[] CreateChannels(IReadOnlyList<BassShakerInputSettings> inputs)
@@ -235,6 +301,7 @@ internal sealed class BassShakerOutput : IDisposable
         public BassShakerInputSettings Settings { get; } = settings;
         public BassShakerMapping Mapping { get; } = mapping;
         public double Normalized;
+        public double ImpulseRemaining;
         public double SmoothedGain;
         public double Phase;
     }
