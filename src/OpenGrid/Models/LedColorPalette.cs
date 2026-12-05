@@ -9,6 +9,7 @@ public sealed class LedColorPalette : IColorPalette
     public static readonly Color Green = Color.Parse("#FF00FF00");
     public static readonly Color Amber = Color.Parse("#FFFFC800");
     public static readonly Color Red = Color.Parse("#FFFF0000");
+    public static readonly Color Blue = Color.Parse("#FF007BFF");
 
     private static readonly Color[,] Palette =
     {
