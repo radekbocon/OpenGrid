@@ -4,33 +4,26 @@ using OpenGrid.Models;
 
 namespace OpenGrid.ViewModels;
 
-/// <summary>
-/// Segmented RPM effect: each frame defines the exact colour of every LED at
-/// a percentage of the car's redline.
-/// </summary>
 public sealed partial class RpmLedEffectViewModel : LedEffectViewModel
 {
+    private readonly RpmSegmentedLedEffect _effect;
     private int _ledCount;
 
     public ObservableCollection<RpmLedSegmentViewModel> Segments { get; } = [];
 
     public RpmLedEffectViewModel(
-        LedEffectSettings settings,
+        RpmSegmentedLedEffect effect,
         int ledCount,
         Action onChanged,
         Action<LedEffectViewModel> onRemove)
-        : base(settings, onChanged, onRemove)
+        : base(effect, onChanged, onRemove)
     {
+        _effect = effect;
         _ledCount = ledCount;
 
-        foreach (var segment in RpmLedSegment.Normalize(settings.RpmSegments, ledCount))
+        foreach (var segment in RpmLedSegment.Normalize(effect.Segments, ledCount))
         {
-            Segments.Add(new RpmLedSegmentViewModel(
-                segment,
-                ledCount,
-                SaveSegments,
-                RemoveSegment,
-                DuplicateSegment));
+            Segments.Add(new RpmLedSegmentViewModel(segment, ledCount, SaveSegments, RemoveSegment, DuplicateSegment));
         }
 
         ReindexSegments();
@@ -41,15 +34,12 @@ public sealed partial class RpmLedEffectViewModel : LedEffectViewModel
     public override void Resize(int ledCount)
     {
         _ledCount = ledCount;
-
         foreach (var segment in Segments)
         {
             segment.Resize(ledCount);
         }
 
-        // The configuration view model raises the single change notification
-        // after resizing every effect.
-        Settings.RpmSegments = Segments.Select(static segment => segment.ToModel()).ToList();
+        _effect.Segments = Segments.Select(static segment => segment.ToModel()).ToList();
     }
 
     [RelayCommand]
@@ -69,36 +59,23 @@ public sealed partial class RpmLedEffectViewModel : LedEffectViewModel
     private void DuplicateSegment(RpmLedSegmentViewModel segment)
     {
         var index = Segments.IndexOf(segment);
-        if (index < 0)
-        {
-            return;
-        }
+        if (index < 0) return;
 
-        Segments.Insert(index + 1, new RpmLedSegmentViewModel(
-            segment.ToModel(),
-            _ledCount,
-            SaveSegments,
-            RemoveSegment,
-            DuplicateSegment));
-
+        Segments.Insert(index + 1, new RpmLedSegmentViewModel(segment.ToModel(), _ledCount, SaveSegments, RemoveSegment, DuplicateSegment));
         ReindexSegments();
         SaveSegments();
     }
 
     private void RemoveSegment(RpmLedSegmentViewModel segment)
     {
-        if (Segments.Count <= 1 || !Segments.Remove(segment))
-        {
-            return;
-        }
-
+        if (Segments.Count <= 1 || !Segments.Remove(segment)) return;
         ReindexSegments();
         SaveSegments();
     }
 
     private void SaveSegments()
     {
-        Settings.RpmSegments = Segments.Select(static segment => segment.ToModel()).ToList();
+        _effect.Segments = Segments.Select(static segment => segment.ToModel()).ToList();
         NotifyChanged();
     }
 

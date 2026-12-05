@@ -7,10 +7,6 @@ using OpenGrid.Models;
 
 namespace OpenGrid.ViewModels;
 
-/// <summary>
-/// Editor for an LED preset. The preset holds an ordered list of effects:
-/// segmented RPM frames and RPM gradients.
-/// </summary>
 public sealed partial class LedConfigurationViewModel : ViewModelBase, INotifyDataErrorInfo
 {
     private readonly Action _onChanged;
@@ -18,14 +14,11 @@ public sealed partial class LedConfigurationViewModel : ViewModelBase, INotifyDa
     private bool _isLoading = true;
 
     public event EventHandler<DataErrorsChangedEventArgs>? ErrorsChanged;
-
     public bool HasErrors => _errors.Count > 0;
 
     public LedPresetConfiguration Configuration { get; }
     public ObservableCollection<LedEffectViewModel> Effects { get; } = [];
-
-    public IReadOnlyList<LedEffectType> AvailableEffectTypes { get; } =
-        Enum.GetValues<LedEffectType>();
+    public IReadOnlyList<LedEffectType> AvailableEffectTypes { get; } = Enum.GetValues<LedEffectType>();
 
     [ObservableProperty]
     private string _ledCountText = string.Empty;
@@ -44,7 +37,6 @@ public sealed partial class LedConfigurationViewModel : ViewModelBase, INotifyDa
     {
         Configuration = configuration;
         _onChanged = onChanged;
-
         LedCountText = Math.Max(1, configuration.LedCount).ToString();
         configuration.LedCount = LedCount;
 
@@ -53,26 +45,16 @@ public sealed partial class LedConfigurationViewModel : ViewModelBase, INotifyDa
             Effects.Add(CreateEffectViewModel(effect));
         }
 
-        if (Effects.Count > 0)
-        {
-            Effects[0].IsExpanded = true;
-        }
-
+        if (Effects.Count > 0) Effects[0].IsExpanded = true;
         _isLoading = false;
     }
 
     public IEnumerable GetErrors(string? propertyName) =>
-        propertyName is not null && _errors.TryGetValue(propertyName, out var error)
-            ? new[] { error }
-            : Array.Empty<string>();
+        propertyName is not null && _errors.TryGetValue(propertyName, out var error) ? new[] { error } : Array.Empty<string>();
 
     partial void OnLedCountTextChanged(string value)
     {
-        if (_isLoading)
-        {
-            return;
-        }
-
+        if (_isLoading) return;
         if (!int.TryParse(value, out var ledCount) || ledCount < 1)
         {
             SetError(nameof(LedCountText), "Enter a whole number greater than 0");
@@ -81,95 +63,49 @@ public sealed partial class LedConfigurationViewModel : ViewModelBase, INotifyDa
 
         SetError(nameof(LedCountText), null);
         Configuration.LedCount = ledCount;
-        foreach (var effect in Effects)
-        {
-            effect.Resize(ledCount);
-        }
-
+        foreach (var effect in Effects) effect.Resize(ledCount);
         _onChanged();
     }
 
     [RelayCommand(CanExecute = nameof(HasSelectedEffectType))]
     private void AddEffect()
     {
-        if (SelectedEffectType is not { } type || !Enum.IsDefined(type))
-        {
-            return;
-        }
-
-        var settings = new LedEffectSettings { Type = type };
-        if (type == LedEffectType.Rpm)
-        {
-            settings.RpmSegments = RpmLedSegment.CreateDefault(LedCount);
-        }
-        else if (type == LedEffectType.RpmGradient)
-        {
-            settings.GradientStops = RpmGradientStop.CreateDefault();
-        }
-        else if (type == LedEffectType.PitLimiter)
-        {
-            settings.StaticLeds = Enumerable.Repeat(LedColorPalette.Red, LedCount).ToList();
-            settings.StaticFlicker = true;
-            settings.StaticFlickerMs = RpmLedSegment.DefaultFlickerMs;
-        }
-
-        Configuration.Effects.Add(settings);
-        Effects.Add(CreateEffectViewModel(settings));
-
+        if (SelectedEffectType is not { } type || !Enum.IsDefined(type)) return;
+        var effect = LedEffect.CreateDefault(type, LedCount);
+        Configuration.Effects.Add(effect);
+        Effects.Add(CreateEffectViewModel(effect));
         SelectedEffectType = null;
         OnPropertyChanged(nameof(HasEffects));
         _onChanged();
     }
 
-    private LedEffectViewModel CreateEffectViewModel(LedEffectSettings settings) => settings.Type switch
+    private LedEffectViewModel CreateEffectViewModel(LedEffect effect) => effect switch
     {
-        LedEffectType.Rpm => new RpmLedEffectViewModel(
-            settings,
-            LedCount,
-            OnEffectChanged,
-            OnEffectRemoved),
-        LedEffectType.RpmGradient => new RpmGradientLedEffectViewModel(
-            settings,
-            OnEffectChanged,
-            OnEffectRemoved),
-        LedEffectType.PitLimiter => new PitLimiterLedEffectViewModel(
-            settings,
-            LedCount,
-            OnEffectChanged,
-            OnEffectRemoved),
-        _ => throw new ArgumentOutOfRangeException(nameof(settings), settings.Type, "Unsupported LED effect type."),
+        RpmSegmentedLedEffect rpm => new RpmLedEffectViewModel(rpm, LedCount, OnEffectChanged, OnEffectRemoved),
+        RpmGradientLedEffect gradient => new RpmGradientLedEffectViewModel(gradient, OnEffectChanged, OnEffectRemoved),
+        PitLimiterLedEffect pit => new PitLimiterLedEffectViewModel(pit, LedCount, OnEffectChanged, OnEffectRemoved),
+        _ => throw new ArgumentOutOfRangeException(nameof(effect), effect.Type, "Unsupported LED effect type."),
     };
 
     private void OnEffectRemoved(LedEffectViewModel effect)
     {
-        Configuration.Effects.Remove(effect.Settings);
+        Configuration.Effects.Remove(effect.Effect);
         Effects.Remove(effect);
         OnPropertyChanged(nameof(HasEffects));
         _onChanged();
     }
 
     private void OnEffectChanged() => _onChanged();
-
-    private static int ParseLedCount(string? value, int fallback) =>
-        int.TryParse(value, out var count) && count > 0 ? count : Math.Max(1, fallback);
+    private static int ParseLedCount(string? value, int fallback) => int.TryParse(value, out var count) && count > 0 ? count : Math.Max(1, fallback);
 
     private void SetError(string propertyName, string? error)
     {
         if (error is null)
         {
-            if (_errors.Remove(propertyName))
-            {
-                ErrorsChanged?.Invoke(this, new DataErrorsChangedEventArgs(propertyName));
-            }
-
+            if (_errors.Remove(propertyName)) ErrorsChanged?.Invoke(this, new DataErrorsChangedEventArgs(propertyName));
             return;
         }
-
-        if (_errors.TryGetValue(propertyName, out var current) && current == error)
-        {
-            return;
-        }
-
+        if (_errors.TryGetValue(propertyName, out var current) && current == error) return;
         _errors[propertyName] = error;
         ErrorsChanged?.Invoke(this, new DataErrorsChangedEventArgs(propertyName));
     }

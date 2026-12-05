@@ -128,27 +128,7 @@ public sealed class RpmLedEffectService : IRpmLedEffectService
                 continue;
             }
 
-            if (effect.Type == LedEffectType.Rpm)
-            {
-                hasEnabledEffect = true;
-                var firstFrame = RpmLedSegment.Normalize(effect.RpmSegments, ledCount)
-                    .FirstOrDefault();
-                if (firstFrame is not null)
-                {
-                    OverlayFrame(leds, firstFrame.Leds);
-                }
-            }
-            else if (effect.Type == LedEffectType.RpmGradient)
-            {
-                // A gradient has no LEDs lit before the lowest configured
-                // stop, which is also its state before telemetry arrives.
-                hasEnabledEffect = true;
-            }
-            else if (effect.Type == LedEffectType.PitLimiter)
-            {
-                // Trigger-based static effect: inactive when there is no telemetry.
-                hasEnabledEffect = true;
-            }
+            hasEnabledEffect = effect.ApplyInitial(leds, ledCount) || hasEnabledEffect;
         }
 
         return hasEnabledEffect ? leds : null;
@@ -205,123 +185,14 @@ public sealed class RpmLedEffectService : IRpmLedEffectService
 
         for (var i = 0; i < effects.Count; i++)
         {
-            var effect = effects[i];
-            switch (effect.Type)
+            var effectFlicker = effects[i].Apply(leds, telemetry, ledCount, thresholdPercent, i.ToString());
+            if (effectFlicker is not null)
             {
-                case LedEffectType.Rpm:
-                {
-                    var frame = SelectActiveFrame(
-                        thresholdPercent,
-                        RpmLedSegment.Normalize(effect.RpmSegments, ledCount));
-                    if (frame is null)
-                    {
-                        continue;
-                    }
-
-                    OverlayFrame(leds, frame.Leds);
-                    if (frame.Flicker)
-                    {
-                        flicker ??= new FlickerSettings($"{i}:{frame.ThresholdPercent}", frame.FlickerMs);
-                    }
-
-                    break;
-                }
-                case LedEffectType.RpmGradient:
-                {
-                    var color = RpmGradientStop.GetColor(
-                        RpmGradientStop.Normalize(effect.GradientStops),
-                        thresholdPercent);
-                    var litCount = Math.Min(ledCount, (int)Math.Floor(thresholdPercent / 100f * ledCount));
-                    for (var led = 0; led < litCount; led++)
-                    {
-                        leds[led] = color;
-                    }
-
-                    var flashAt = Math.Clamp(
-                        effect.GradientFlickerThresholdPercent,
-                        RpmGradientStop.MinThresholdPercent,
-                        RpmGradientStop.MaxThresholdPercent);
-                    if (effect.GradientFlicker && thresholdPercent >= flashAt)
-                    {
-                        flicker ??= new FlickerSettings(
-                            $"gradient:{i}:{flashAt}",
-                            Math.Clamp(effect.GradientFlickerMs,
-                                RpmLedSegment.MinFlickerMs,
-                                RpmLedSegment.MaxFlickerMs));
-                    }
-
-                    break;
-                }
-                case LedEffectType.PitLimiter:
-                {
-                    if (!telemetry.IsPitLimiterOn)
-                    {
-                        continue;
-                    }
-
-                    var frame = NormalizeStaticFrame(effect.StaticLeds, ledCount);
-                    OverlayFrame(leds, frame);
-                    if (effect.StaticFlicker)
-                    {
-                        flicker ??= new FlickerSettings(
-                            $"pit:{i}",
-                            Math.Clamp(effect.StaticFlickerMs, RpmLedSegment.MinFlickerMs, RpmLedSegment.MaxFlickerMs));
-                    }
-
-                    break;
-                }
+                flicker ??= new FlickerSettings(effectFlicker.Id, effectFlicker.IntervalMs);
             }
         }
 
         return (leds, flicker);
-    }
-
-    private static List<Color> NormalizeStaticFrame(IReadOnlyList<Color>? leds, int ledCount)
-    {
-        var count = Math.Max(1, ledCount);
-        if (leds is null || leds.Count == 0)
-        {
-            return Enumerable.Repeat(RpmLedSegment.OffLed, count).ToList();
-        }
-
-        var source = leds.ToList();
-        if (source.Count == count)
-        {
-            return source;
-        }
-
-        if (source.Count < count)
-        {
-            var nonOff = source.Where(c => c != RpmLedSegment.OffLed).Distinct().ToList();
-            // Uniform frame (all same color, e.g. all red): expand to fill all slots.
-            // This keeps solid/static effects working when MOZA button LEDs require
-            // 10 logical slots but the preset was authored with fewer.
-            if (nonOff.Count == 1 && source.All(c => c != RpmLedSegment.OffLed))
-            {
-                var fill = nonOff[0];
-                return Enumerable.Range(0, count).Select(i => i < source.Count ? source[i] : fill).ToList();
-            }
-
-            // Patterned frame: preserve exact layout; missing slots are off.
-            return Enumerable.Range(0, count)
-                .Select(i => i < source.Count ? source[i] : RpmLedSegment.OffLed)
-                .ToList();
-        }
-
-        return source.Take(count).ToList();
-    }
-
-    private static void OverlayFrame(IList<Color> leds, IReadOnlyList<Color> frame)
-    {
-        for (var i = 0; i < leds.Count && i < frame.Count; i++)
-        {
-            // Black is treated as transparent when effects are layered, so an
-            // LED not set by a later effect keeps the earlier effect's colour.
-            if (frame[i] != RpmLedSegment.OffLed)
-            {
-                leds[i] = frame[i];
-            }
-        }
     }
 
     private bool ResolveLightsOn(string deviceId, FlickerSettings? flicker)
