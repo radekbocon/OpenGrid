@@ -160,11 +160,6 @@ public partial class MozaDeviceItemViewModel : DeviceItemViewModel
         RefreshButtonLedCountWarning();
     }
 
-    protected override void OnDeviceSettingsChanged()
-    {
-        SaveAndConfigure();
-    }
-
     private void AddOverride(PresetOverride presetOverride)
     {
         if (presetOverride is LedPresetOverride ledOverride &&
@@ -275,9 +270,8 @@ public partial class MozaDeviceItemViewModel : DeviceItemViewModel
 
     private void SaveAndConfigure()
     {
-        // DeviceItemViewModel.Init sets IsEnabled before InitDevice runs, which
-        // raises OnDeviceSettingsChanged. Ignore that callback until the VM has
-        // loaded the persisted values, otherwise the defaults overwrite them.
+        // Ignore settings notifications until the persisted values have been
+        // copied into this view model, otherwise defaults overwrite the device.
         if (!_isInitialized || _isInitializing || Device is not MozaSerialDevice serialDevice)
         {
             return;

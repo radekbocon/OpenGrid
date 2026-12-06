@@ -18,6 +18,8 @@ public sealed class DeviceService : IDeviceService
 
     private List<IDevice> _devices = [];
 
+    public event Action<IDevice>? DeviceSettingsChanged;
+
     public DeviceService()
     {
         Directory.CreateDirectory(DevicesDirectory);
@@ -151,7 +153,14 @@ public sealed class DeviceService : IDeviceService
 
     public void SaveDevice(IDevice device)
     {
+        device.LastModified = DateTime.UtcNow;
         SaveDeviceFile(device);
+    }
+
+    public void UpdateDeviceSettings(IDevice device)
+    {
+        SaveDevice(device);
+        DeviceSettingsChanged?.Invoke(device);
     }
 
     public void RemoveDevice(IDevice device)
@@ -174,6 +183,11 @@ public sealed class DeviceService : IDeviceService
                 var device = serializer.FromJson(text);
                 if (device is not null)
                 {
+                    if (device.LastModified == default)
+                    {
+                        device.LastModified = File.GetLastWriteTimeUtc(file);
+                    }
+
                     devices.Add(device);
                 }
             }

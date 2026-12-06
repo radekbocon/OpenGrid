@@ -21,6 +21,7 @@ public class DisplayDeviceSerializer : IDeviceSerializer
                 Name = dto.Name,
                 Description = dto.Description,
                 IsEnabled = dto.IsEnabled,
+                LastModified = dto.LastModified,
                 DashboardId = dto.DashboardId,
                 DashboardTrigger = dto.DashboardTrigger,
                 // Older builds stored these under GameDashboardOverrides.
@@ -49,6 +50,7 @@ public class DisplayDeviceSerializer : IDeviceSerializer
             Name = device.Name,
             Description = device.Description,
             IsEnabled = device.IsEnabled,
+            LastModified = device.LastModified,
             DashboardId = displayDevice?.DashboardId,
             DashboardTrigger = displayDevice?.DashboardTrigger ?? DashboardLaunchTrigger.None,
             DashboardOverrides = displayDevice?.DashboardOverrides
@@ -71,6 +73,7 @@ public class DisplayDeviceSerializer : IDeviceSerializer
         public required string Name { get; init; }
         public string? Description { get; init; }
         public required bool IsEnabled { get; init; }
+        public DateTime LastModified { get; init; }
         public string? DashboardId { get; init; }
         public DashboardLaunchTrigger DashboardTrigger { get; init; }
         public List<DashboardOverrideDto>? DashboardOverrides { get; init; }

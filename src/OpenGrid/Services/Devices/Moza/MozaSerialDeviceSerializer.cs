@@ -21,6 +21,7 @@ public class MozaSerialDeviceSerializer : IDeviceSerializer
                 Name = dto.Name,
                 Description = dto.Description,
                 IsEnabled = dto.IsEnabled,
+                LastModified = dto.LastModified,
                 PortName = dto.PortName ?? dto.Id,
                 SerialNumber = dto.SerialNumber,
                 VendorId = dto.VendorId,
@@ -51,6 +52,7 @@ public class MozaSerialDeviceSerializer : IDeviceSerializer
             Name = device.Name,
             Description = device.Description,
             IsEnabled = device.IsEnabled,
+            LastModified = device.LastModified,
             PortName = (device as ISerialDevice)?.PortName,
             SerialNumber = (device as ISerialDevice)?.SerialNumber,
             VendorId = (device as ISerialDevice)?.VendorId ?? 0,
@@ -76,6 +78,7 @@ public class MozaSerialDeviceSerializer : IDeviceSerializer
         public required string Name { get; init; }
         public string? Description { get; init; }
         public bool IsEnabled { get; init; }
+        public DateTime LastModified { get; init; }
         public string? PortName { get; init; }
         public string? SerialNumber { get; init; }
         public ushort VendorId { get; init; }

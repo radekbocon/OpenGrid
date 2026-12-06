@@ -12,6 +12,7 @@ public abstract partial class DeviceItemViewModel : ViewModelBase
 {
     protected readonly IDeviceService DeviceService;
     private readonly Action<DeviceItemViewModel> _onRemove;
+    private bool _isInitializing;
 
     public IDevice? Device { get; private set; }
 
@@ -31,16 +32,11 @@ public abstract partial class DeviceItemViewModel : ViewModelBase
 
     partial void OnIsEnabledChanged(bool value)
     {
-        if (Device is not { } device)
+        if (_isInitializing || Device is not { } device)
             return;
 
         device.IsEnabled = value;
-        DeviceService.SaveDevice(device);
-        OnDeviceSettingsChanged();
-    }
-
-    protected virtual void OnDeviceSettingsChanged()
-    {
+        DeviceService.UpdateDeviceSettings(device);
     }
 
     protected DeviceItemViewModel(IDeviceService deviceService, Action<DeviceItemViewModel> onRemove)
@@ -51,12 +47,20 @@ public abstract partial class DeviceItemViewModel : ViewModelBase
 
     public void Init(IDevice device)
     {
-        Device = device;
-        Name = device.Name;
-        Description = device.Description;
-        Status = device.Status;
-        IsEnabled = device.IsEnabled;
-        InitDevice(device);
+        _isInitializing = true;
+        try
+        {
+            Device = device;
+            Name = device.Name;
+            Description = device.Description;
+            Status = device.Status;
+            IsEnabled = device.IsEnabled;
+            InitDevice(device);
+        }
+        finally
+        {
+            _isInitializing = false;
+        }
     }
 
     protected abstract void InitDevice(IDevice device);

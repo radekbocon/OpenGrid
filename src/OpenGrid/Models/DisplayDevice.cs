@@ -10,6 +10,7 @@ public class DisplayDevice : IDevice
     public required string Name { get; init; }
     public string? Description { get; set; }
     public bool IsEnabled { get; set; }
+    public DateTime LastModified { get; set; }
     /// <summary>Dashboard used when no game/car override matches.</summary>
     public string? DashboardId { get; set; }
     public DashboardLaunchTrigger DashboardTrigger { get; set; }
