@@ -89,7 +89,7 @@
                         </Interaction.Behaviors>
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="telemetry:SessionInfo">
-                                <controls:Card>
+                                <controls:Card Margin="0">
                                     <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto, Auto, Auto">
                                         <TextBlock
                                             Grid.Row="0"

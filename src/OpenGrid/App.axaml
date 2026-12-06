@@ -6,6 +6,7 @@
     xmlns:converters="clr-namespace:OpenGrid.Converters"
     xmlns:dialogHostAvalonia="clr-namespace:DialogHostAvalonia;assembly=DialogHost.Avalonia"
     xmlns:local="using:OpenGrid"
+    xmlns:materialControls="clr-namespace:Material.Styles.Controls;assembly=Material.Styles"
     xmlns:models="using:OpenGrid.Models"
     xmlns:themes="clr-namespace:Material.Styles.Themes;assembly=Material.Styles"
     RequestedThemeVariant="Dark">
@@ -92,6 +93,9 @@
         </Style>
         <Style Selector="TextBlock.FastestLap">
             <Setter Property="Foreground" Value="Green" />
+        </Style>
+        <Style Selector="materialControls|Card">
+            <Setter Property="Margin" Value="4" />
         </Style>
     </Application.Styles>
 </Application>

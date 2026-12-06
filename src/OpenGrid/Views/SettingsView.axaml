@@ -22,10 +22,7 @@
             Title="Settings"
             DockPanel.Dock="Top"
             IsBackButtonVisible="False" />
-        <StackPanel
-            MaxWidth="{StaticResource MaxPageWidth}"
-            Margin="24"
-            Spacing="8">
+        <StackPanel MaxWidth="{StaticResource MaxPageWidth}" Spacing="8">
             <TextBlock
                 Classes="Subtitle1"
                 FontWeight="SemiBold"

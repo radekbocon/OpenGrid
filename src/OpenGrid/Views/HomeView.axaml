@@ -38,7 +38,7 @@
                     Classes="Headline6"
                     Text="Installed Games" />
 
-                <controls:Card Margin="0,0,0,8" Padding="1">
+                <controls:Card Padding="0">
                     <ItemsControl ItemsSource="{Binding Games}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:GameItemViewModel">
@@ -153,10 +153,7 @@
                     IsVisible="{Binding HasLastSession}"
                     Text="Last Session" />
 
-                <controls:Card
-                    Margin="0,0,0,8"
-                    Cursor="Hand"
-                    IsVisible="{Binding HasLastSession}">
+                <controls:Card Cursor="Hand" IsVisible="{Binding HasLastSession}">
                     <Interaction.Behaviors>
                         <EventTriggerBehavior EventName="Tapped">
                             <InvokeCommandAction Command="{Binding OpenLastSessionCommand}" />

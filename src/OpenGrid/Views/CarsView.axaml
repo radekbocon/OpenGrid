@@ -20,90 +20,88 @@
             DockPanel.Dock="Top"
             IsBackButtonVisible="False" />
 
-        <Panel>
 
-            <!--  Empty state  -->
-            <StackPanel
+        <!--  Empty state  -->
+        <StackPanel
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            IsVisible="{Binding !HasCars}"
+            Spacing="8">
+            <avalonia:MaterialIcon
                 HorizontalAlignment="Center"
-                VerticalAlignment="Center"
-                IsVisible="{Binding !HasCars}"
-                Spacing="8">
-                <avalonia:MaterialIcon
-                    HorizontalAlignment="Center"
-                    IconSize="48"
-                    Kind="Car"
-                    Opacity="0.4" />
-                <TextBlock
-                    HorizontalAlignment="Center"
-                    Classes="Subtitle1"
-                    Opacity="0.5"
-                    Text="No cars detected yet" />
-                <TextBlock
-                    HorizontalAlignment="Center"
-                    Classes="Body2"
-                    Opacity="0.4"
-                    Text="Cars will appear here once detected by OpenGrid for the first time." />
-            </StackPanel>
+                IconSize="48"
+                Kind="Car"
+                Opacity="0.4" />
+            <TextBlock
+                HorizontalAlignment="Center"
+                Classes="Subtitle1"
+                Opacity="0.5"
+                Text="No cars detected yet" />
+            <TextBlock
+                HorizontalAlignment="Center"
+                Classes="Body2"
+                Opacity="0.4"
+                Text="Cars will appear here once detected by OpenGrid for the first time." />
+        </StackPanel>
 
-            <!--  Split view: car list (left) + details (right)  -->
-            <Grid
-                MaxWidth="{StaticResource MaxPageWidth}"
-                ColumnDefinitions="280,*"
-                ColumnSpacing="16"
-                IsVisible="{Binding HasCars}">
+        <!--  Split view: car list (left) + details (right)  -->
+        <Grid
+            MaxWidth="{StaticResource MaxPageWidth}"
+            ColumnDefinitions="280,*"
+            ColumnSpacing="8"
+            IsVisible="{Binding HasCars}">
 
-                <!--  Left: Car list (vertical tabs)  -->
-                <materialControls:Card Grid.Column="0" Padding="0">
-                    <ListBox
-                        x:Name="CarList"
-                        ItemsSource="{Binding Cars}"
-                        SelectedItem="{Binding SelectedCar, Mode=TwoWay}"
-                        SelectionMode="Single">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate x:DataType="vm:CarItemViewModel">
-                                <Grid
-                                    Margin="8"
-                                    ColumnDefinitions="Auto,*,Auto"
-                                    ColumnSpacing="8">
-                                    <avalonia:MaterialIcon
-                                        Grid.Column="0"
-                                        VerticalAlignment="Center"
-                                        IconSize="24"
-                                        Kind="Car" />
-                                    <TextBlock
-                                        Grid.Column="1"
-                                        VerticalAlignment="Center"
-                                        Classes="Subtitle1"
-                                        Text="{Binding Name}"
-                                        TextTrimming="CharacterEllipsis" />
-                                    <Button
-                                        Grid.Column="2"
-                                        Width="24"
-                                        Height="24"
-                                        Padding="0"
-                                        VerticalAlignment="Center"
-                                        Classes="Flat"
-                                        Command="{Binding RemoveCommand}">
-                                        <avalonia:MaterialIcon IconSize="16" Kind="Trash" />
-                                    </Button>
-                                </Grid>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-                </materialControls:Card>
+            <!--  Left: Car list (vertical tabs)  -->
+            <materialControls:Card Grid.Column="0" Padding="0">
+                <ListBox
+                    x:Name="CarList"
+                    ItemsSource="{Binding Cars}"
+                    SelectedItem="{Binding SelectedCar, Mode=TwoWay}"
+                    SelectionMode="Single">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CarItemViewModel">
+                            <Grid
+                                Margin="8"
+                                ColumnDefinitions="Auto,*,Auto"
+                                ColumnSpacing="8">
+                                <avalonia:MaterialIcon
+                                    Grid.Column="0"
+                                    VerticalAlignment="Center"
+                                    IconSize="24"
+                                    Kind="Car" />
+                                <TextBlock
+                                    Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    Classes="Subtitle1"
+                                    Text="{Binding Name}"
+                                    TextTrimming="CharacterEllipsis" />
+                                <Button
+                                    Grid.Column="2"
+                                    Width="24"
+                                    Height="24"
+                                    Padding="0"
+                                    VerticalAlignment="Center"
+                                    Classes="Flat"
+                                    Command="{Binding RemoveCommand}">
+                                    <avalonia:MaterialIcon IconSize="16" Kind="Trash" />
+                                </Button>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </materialControls:Card>
 
-                <!--  Right: Car details  -->
-                <materialControls:Card Grid.Column="1" IsVisible="{Binding IsCarSelected}">
-                    <ContentControl Content="{Binding SelectedCar}">
-                        <ContentControl.DataTemplates>
-                            <DataTemplate x:DataType="vm:CarItemViewModel">
-                                <views:CarItemView DataContext="{Binding}" />
-                            </DataTemplate>
-                        </ContentControl.DataTemplates>
-                    </ContentControl>
-                </materialControls:Card>
-            </Grid>
+            <!--  Right: Car details  -->
+            <materialControls:Card Grid.Column="1" IsVisible="{Binding IsCarSelected}">
+                <ContentControl Content="{Binding SelectedCar}">
+                    <ContentControl.DataTemplates>
+                        <DataTemplate x:DataType="vm:CarItemViewModel">
+                            <views:CarItemView DataContext="{Binding}" />
+                        </DataTemplate>
+                    </ContentControl.DataTemplates>
+                </ContentControl>
+            </materialControls:Card>
+        </Grid>
 
-        </Panel>
     </DockPanel>
 </controls:PageView>
