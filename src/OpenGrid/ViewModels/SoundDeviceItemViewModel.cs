@@ -50,11 +50,6 @@ public partial class SoundDeviceItemViewModel : DeviceItemViewModel
         ConfigureBassShaker();
     }
 
-    protected override void OnDeviceSettingsChanged()
-    {
-        ConfigureBassShaker();
-    }
-
     private void AddOverride(PresetOverride presetOverride)
     {
         if (presetOverride is BassShakerPresetOverride bassShakerOverride &&

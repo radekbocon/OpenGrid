@@ -10,6 +10,7 @@ public class MozaSerialDevice : ISerialDevice, IRpmLedTelemetryDevice
     public required string Name { get; init; }
     public string? Description { get; set; }
     public bool IsEnabled { get; set; }
+    public DateTime LastModified { get; set; }
 
     /// <summary>
     /// Stable path to the port (/dev/serial/by-id/... when available).

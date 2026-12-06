@@ -56,6 +56,7 @@ public sealed class MozaDeviceService : IMozaDeviceService
         _telemetryService.TelemetryReceived += OnTelemetryReceived;
         _telemetryService.TelemetryStatusChanged += OnTelemetryStatusChanged;
         _settingsService.SettingsChanged += OnSettingsChanged;
+        _deviceService.DeviceSettingsChanged += OnDeviceSettingsChanged;
     }
 
     public async Task InitializeDevicesAsync()
@@ -121,6 +122,14 @@ public sealed class MozaDeviceService : IMozaDeviceService
         finally
         {
             _sync.Release();
+        }
+    }
+
+    private void OnDeviceSettingsChanged(IDevice device)
+    {
+        if (device is MozaSerialDevice mozaDevice)
+        {
+            ConfigureDeviceAsync(mozaDevice).FireAndForgetSafe();
         }
     }
 
@@ -371,6 +380,7 @@ public sealed class MozaDeviceService : IMozaDeviceService
         _telemetryService.TelemetryReceived -= OnTelemetryReceived;
         _telemetryService.TelemetryStatusChanged -= OnTelemetryStatusChanged;
         _settingsService.SettingsChanged -= OnSettingsChanged;
+        _deviceService.DeviceSettingsChanged -= OnDeviceSettingsChanged;
 
         Task.Run(async () =>
         {

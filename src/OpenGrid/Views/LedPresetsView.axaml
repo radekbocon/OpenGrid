@@ -12,7 +12,7 @@
     x:DataType="vm:LedPresetsViewModel"
     mc:Ignorable="d">
 
-    <Panel Margin="4">
+    <Panel>
 
         <!--  Empty state  -->
         <StackPanel
@@ -45,7 +45,7 @@
         <Grid
             MaxWidth="{StaticResource MaxPageWidth}"
             ColumnDefinitions="280,*"
-            ColumnSpacing="16"
+            ColumnSpacing="8"
             IsVisible="{Binding HasPresets}">
 
             <!--  Left: preset list  -->

@@ -85,6 +85,11 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private void SelectMenuItem(MenuItem menuItem)
     {
+        if (CurrentViewModel?.GetType() == menuItem.ViewModelType)
+        {
+            return;
+        }
+
         _navigationService.NavigateTo(menuItem.ViewModelType);
     }
 

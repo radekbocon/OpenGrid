@@ -37,6 +37,7 @@ public sealed class BassShakerService : IBassShakerService
         _telemetryService.TelemetryStatusChanged += OnTelemetryStatusChanged;
         _presetService.PresetUpdated += OnPresetChanged;
         _presetService.PresetRemoved += OnPresetRemoved;
+        _deviceService.DeviceSettingsChanged += OnDeviceSettingsChanged;
     }
 
     public async Task InitializeAsync()
@@ -71,6 +72,14 @@ public sealed class BassShakerService : IBassShakerService
         finally
         {
             _sync.Release();
+        }
+    }
+
+    private void OnDeviceSettingsChanged(IDevice device)
+    {
+        if (device is SoundDevice soundDevice)
+        {
+            ConfigureDevice(soundDevice);
         }
     }
 
@@ -308,6 +317,7 @@ public sealed class BassShakerService : IBassShakerService
         _telemetryService.TelemetryStatusChanged -= OnTelemetryStatusChanged;
         _presetService.PresetUpdated -= OnPresetChanged;
         _presetService.PresetRemoved -= OnPresetRemoved;
+        _deviceService.DeviceSettingsChanged -= OnDeviceSettingsChanged;
 
         try
         {
