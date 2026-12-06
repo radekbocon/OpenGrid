@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Material.Icons;
 using OpenGrid.Models;
 
 namespace OpenGrid.ViewModels;
@@ -13,6 +14,13 @@ public partial class FavoriteDeviceViewModel : ObservableObject
     public IDevice Device { get; }
     public string Name => Device.Name;
     public string Status => Device.Status.ToString();
+    public MaterialIconKind IconKind => Device.DeviceType switch
+    {
+        DeviceType.MozaSerial => MaterialIconKind.Gauge,
+        DeviceType.Sound => MaterialIconKind.VolumeHigh,
+        DeviceType.Display => MaterialIconKind.Monitor,
+        _ => MaterialIconKind.Devices,
+    };
     public bool IsEnabled
     {
         get => _isEnabled;

@@ -215,27 +215,36 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:FavoriteDeviceViewModel">
                             <controls:Card Padding="12">
-                                <StackPanel Spacing="8">
-                                    <TextBlock
-                                        VerticalAlignment="Center"
-                                        Classes="Subtitle1"
-                                        Text="{Binding Name}"
-                                        TextTrimming="CharacterEllipsis" />
-                                    <TextBlock
-                                        Classes="Body2"
-                                        Foreground="{DynamicResource MaterialBodyBrush}"
-                                        Text="{Binding Status}" />
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <Button
-                                            Padding="4"
-                                            HorizontalAlignment="Left"
-                                            Classes="Flat"
-                                            Command="{Binding OpenDetailsCommand}"
-                                            Content="{avalonia:MaterialIconExt IconSize=24,
-                                                                               Kind=Settings}" />
-                                        <ToggleSwitch IsChecked="{Binding IsEnabled, Mode=TwoWay}" />
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <StackPanel Spacing="8">
+                                        <TextBlock
+                                            VerticalAlignment="Center"
+                                            Classes="Subtitle1"
+                                            Text="{Binding Name}"
+                                            TextTrimming="CharacterEllipsis" />
+                                        <TextBlock
+                                            Classes="Body2"
+                                            Foreground="{DynamicResource MaterialBodyBrush}"
+                                            Text="{Binding Status}" />
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Button
+                                                Padding="4"
+                                                HorizontalAlignment="Left"
+                                                Classes="Flat"
+                                                Command="{Binding OpenDetailsCommand}"
+                                                Content="{avalonia:MaterialIconExt IconSize=24,
+                                                                                   Kind=Settings}" />
+                                            <ToggleSwitch IsChecked="{Binding IsEnabled, Mode=TwoWay}" />
+                                        </StackPanel>
                                     </StackPanel>
-                                </StackPanel>
+                                    <avalonia:MaterialIcon
+                                        Grid.Column="1"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        IconSize="64"
+                                        Kind="{Binding IconKind}"
+                                        Opacity="0.4" />
+                                </Grid>
                             </controls:Card>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
