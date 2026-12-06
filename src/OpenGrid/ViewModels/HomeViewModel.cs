@@ -4,8 +4,10 @@ using CommunityToolkit.Mvvm.Input;
 using DialogHostAvalonia;
 using OpenGrid.Controls;
 using OpenGrid.Models;
+using OpenGrid.Models.Telemetry;
 using OpenGrid.Services;
 using OpenGrid.Services.Database;
+using OpenGrid.Services.SessionPersist;
 using OpenGrid.Services.Telemetry;
 using Serilog;
 
@@ -17,19 +19,40 @@ public partial class HomeViewModel : ViewModelBase
     private readonly SteamGameManager _steamGameManager;
     private readonly ISettingsService _settingsService;
     private readonly DbMigrationService _dbMigrationService;
+    private readonly SessionRepository _sessionRepository;
+    private readonly INavigationService _navigationService;
 
     public ObservableCollection<GameItemViewModel> Games { get; } = [];
+
+    private SessionInfo? _lastSession;
+    public SessionInfo? LastSession
+    {
+        get => _lastSession;
+        private set
+        {
+            if (SetProperty(ref _lastSession, value))
+            {
+                OnPropertyChanged(nameof(HasLastSession));
+            }
+        }
+    }
+
+    public bool HasLastSession => LastSession is not null;
 
     public HomeViewModel(
         ITelemetryService telemetryService,
         SteamGameManager steamGameManager,
         ISettingsService settingsService,
-        DbMigrationService dbMigrationService)
+        DbMigrationService dbMigrationService,
+        SessionRepository sessionRepository,
+        INavigationService navigationService)
     {
         _telemetryService = telemetryService;
         _steamGameManager = steamGameManager;
         _settingsService = settingsService;
         _dbMigrationService = dbMigrationService;
+        _sessionRepository = sessionRepository;
+        _navigationService = navigationService;
         IsMenuItem = true;
     }
 
@@ -40,7 +63,25 @@ public partial class HomeViewModel : ViewModelBase
         SetInstalledGames();
 
         await RunDatabaseMigrationsAsync();
+        await LoadLastSessionAsync();
         await base.OnLoadedAsync();
+    }
+
+    private async Task LoadLastSessionAsync()
+    {
+        var sessions = await _sessionRepository.LoadSessionsAsync();
+        LastSession = sessions
+            .Where(session => session.LapInfo.Count > 0)
+            .MaxBy(session => session.StartTime);
+    }
+
+    [RelayCommand]
+    private void OpenLastSession()
+    {
+        if (LastSession is not null)
+        {
+            _navigationService.NavigateTo<SessionDetailsViewModel>(LastSession);
+        }
     }
 
     protected override Task OnUnloadedAsync()
