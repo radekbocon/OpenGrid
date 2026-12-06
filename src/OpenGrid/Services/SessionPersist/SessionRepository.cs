@@ -141,10 +141,28 @@ public class SessionRepository
 
             var now = e.Telemetry.Timestamp;
 
-            // Make sure last record of the lap is not skipped 
-            if (_lastReceived != null && e.Telemetry.CurrentLap != _lastReceived.CurrentLap)
+            // Make sure the final sample of the lap is kept, and use the game's
+            // completed-lap time rather than the timestamp of the last polled frame.
+            var previousLap = _lastReceived?.CurrentLap ?? CurrentSession.Records.LastOrDefault()?.CurrentLap;
+            if (previousLap.HasValue && e.Telemetry.CurrentLap != previousLap.Value)
             {
-                CurrentSession.AddRecord(_lastReceived);
+                if (_lastReceived != null)
+                {
+                    CurrentSession.AddRecord(_lastReceived);
+                }
+
+                if (e.Telemetry.LastLapTime > TimeSpan.Zero)
+                {
+                    var lastLapRecordIndex = CurrentSession.Records.FindLastIndex(r => r.CurrentLap == previousLap.Value);
+                    if (lastLapRecordIndex >= 0)
+                    {
+                        CurrentSession.Records[lastLapRecordIndex] = CurrentSession.Records[lastLapRecordIndex] with
+                        {
+                            LapTime = e.Telemetry.LastLapTime
+                        };
+                    }
+                }
+
                 CurrentSession.AddRecord(e.Telemetry);
                 _lastRecordTimestamp = now;
                 _lastReceived = null;

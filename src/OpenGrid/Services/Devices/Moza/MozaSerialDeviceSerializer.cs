@@ -21,6 +21,7 @@ public class MozaSerialDeviceSerializer : IDeviceSerializer
                 Name = dto.Name,
                 Description = dto.Description,
                 IsEnabled = dto.IsEnabled,
+                LastModified = dto.LastModified,
                 PortName = dto.PortName ?? dto.Id,
                 SerialNumber = dto.SerialNumber,
                 VendorId = dto.VendorId,
@@ -30,6 +31,10 @@ public class MozaSerialDeviceSerializer : IDeviceSerializer
                 RpmLedCount = dto.RpmLedCount is > 0 ? dto.RpmLedCount.Value : 10,
                 DefaultLedPresetId = dto.DefaultLedPresetId,
                 LedOverrides = dto.LedOverrides ?? [],
+                DriveButtonLedsWithTelemetry = dto.DriveButtonLedsWithTelemetry ?? false,
+                ButtonLedCount = dto.ButtonLedCount is > 0 ? Math.Max(dto.ButtonLedCount.Value, 10) : 10,
+                DefaultButtonLedPresetId = dto.DefaultButtonLedPresetId,
+                ButtonLedOverrides = dto.ButtonLedOverrides ?? [],
             }
         };
     }
@@ -47,6 +52,7 @@ public class MozaSerialDeviceSerializer : IDeviceSerializer
             Name = device.Name,
             Description = device.Description,
             IsEnabled = device.IsEnabled,
+            LastModified = device.LastModified,
             PortName = (device as ISerialDevice)?.PortName,
             SerialNumber = (device as ISerialDevice)?.SerialNumber,
             VendorId = (device as ISerialDevice)?.VendorId ?? 0,
@@ -56,6 +62,10 @@ public class MozaSerialDeviceSerializer : IDeviceSerializer
             RpmLedCount = mozaDevice?.RpmLedCount ?? 10,
             DefaultLedPresetId = mozaDevice?.DefaultLedPresetId,
             LedOverrides = mozaDevice?.LedOverrides ?? [],
+            DriveButtonLedsWithTelemetry = mozaDevice?.DriveButtonLedsWithTelemetry ?? false,
+            ButtonLedCount = mozaDevice?.ButtonLedCount ?? 10,
+            DefaultButtonLedPresetId = mozaDevice?.DefaultButtonLedPresetId,
+            ButtonLedOverrides = mozaDevice?.ButtonLedOverrides ?? [],
         };
 
         return JsonSerializer.Serialize(dto);
@@ -68,6 +78,7 @@ public class MozaSerialDeviceSerializer : IDeviceSerializer
         public required string Name { get; init; }
         public string? Description { get; init; }
         public bool IsEnabled { get; init; }
+        public DateTime LastModified { get; init; }
         public string? PortName { get; init; }
         public string? SerialNumber { get; init; }
         public ushort VendorId { get; init; }
@@ -77,5 +88,9 @@ public class MozaSerialDeviceSerializer : IDeviceSerializer
         public int? RpmLedCount { get; init; }
         public string? DefaultLedPresetId { get; init; }
         public List<LedPresetOverride>? LedOverrides { get; init; }
+        public bool? DriveButtonLedsWithTelemetry { get; init; }
+        public int? ButtonLedCount { get; init; }
+        public string? DefaultButtonLedPresetId { get; init; }
+        public List<LedPresetOverride>? ButtonLedOverrides { get; init; }
     }
 }

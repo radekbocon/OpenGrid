@@ -4,8 +4,11 @@ using CommunityToolkit.Mvvm.Input;
 using DialogHostAvalonia;
 using OpenGrid.Controls;
 using OpenGrid.Models;
+using OpenGrid.Models.Telemetry;
 using OpenGrid.Services;
 using OpenGrid.Services.Database;
+using OpenGrid.Services.Devices;
+using OpenGrid.Services.SessionPersist;
 using OpenGrid.Services.Telemetry;
 using Serilog;
 
@@ -17,19 +20,44 @@ public partial class HomeViewModel : ViewModelBase
     private readonly SteamGameManager _steamGameManager;
     private readonly ISettingsService _settingsService;
     private readonly DbMigrationService _dbMigrationService;
+    private readonly SessionRepository _sessionRepository;
+    private readonly INavigationService _navigationService;
+    private readonly IDeviceService _deviceService;
 
     public ObservableCollection<GameItemViewModel> Games { get; } = [];
+    public ObservableCollection<FavoriteDeviceViewModel> FavoriteDevices { get; } = [];
+
+    public SessionInfo? LastSession
+    {
+        get;
+        private set
+        {
+            if (SetProperty(ref field, value))
+            {
+                OnPropertyChanged(nameof(HasLastSession));
+            }
+        }
+    }
+
+    public bool HasLastSession => LastSession is not null;
+    public bool HasFavoriteDevices => FavoriteDevices.Count > 0;
 
     public HomeViewModel(
         ITelemetryService telemetryService,
         SteamGameManager steamGameManager,
         ISettingsService settingsService,
-        DbMigrationService dbMigrationService)
+        DbMigrationService dbMigrationService,
+        SessionRepository sessionRepository,
+        INavigationService navigationService,
+        IDeviceService deviceService)
     {
         _telemetryService = telemetryService;
         _steamGameManager = steamGameManager;
         _settingsService = settingsService;
         _dbMigrationService = dbMigrationService;
+        _sessionRepository = sessionRepository;
+        _navigationService = navigationService;
+        _deviceService = deviceService;
         IsMenuItem = true;
     }
 
@@ -40,7 +68,54 @@ public partial class HomeViewModel : ViewModelBase
         SetInstalledGames();
 
         await RunDatabaseMigrationsAsync();
+        await LoadLastSessionAsync();
+        LoadFavoriteDevices();
         await base.OnLoadedAsync();
+    }
+
+    private void LoadFavoriteDevices()
+    {
+        FavoriteDevices.Clear();
+        foreach (var device in _deviceService.GetPersistedDevices()
+                     .OrderByDescending(device => device.LastModified)
+                     .Take(3)
+                     .OrderBy(d => d.Name, StringComparer.Ordinal))
+        {
+            FavoriteDevices.Add(new FavoriteDeviceViewModel(
+                device,
+                OpenDeviceDetails,
+                SetFavoriteDeviceEnabled));
+        }
+
+        OnPropertyChanged(nameof(HasFavoriteDevices));
+    }
+
+    private void OpenDeviceDetails(IDevice device)
+    {
+        _navigationService.NavigateTo<DevicesViewModel>(device.Id);
+    }
+
+    private void SetFavoriteDeviceEnabled(IDevice device, bool isEnabled)
+    {
+        device.IsEnabled = isEnabled;
+        _deviceService.UpdateDeviceSettings(device);
+    }
+
+    private async Task LoadLastSessionAsync()
+    {
+        var sessions = await _sessionRepository.LoadSessionsAsync();
+        LastSession = sessions
+            .Where(session => session.LapInfo.Count > 0)
+            .MaxBy(session => session.StartTime);
+    }
+
+    [RelayCommand]
+    private void OpenLastSession()
+    {
+        if (LastSession is not null)
+        {
+            _navigationService.NavigateTo<SessionDetailsViewModel>(LastSession);
+        }
     }
 
     protected override Task OnUnloadedAsync()

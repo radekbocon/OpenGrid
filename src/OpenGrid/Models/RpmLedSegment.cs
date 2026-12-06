@@ -77,11 +77,17 @@ public sealed class RpmLedSegment
     /// </summary>
     public static byte[] BuildColors(IEnumerable<Color> leds, int count)
     {
-        var colors = new byte[count * 3];
+        var total = Math.Max(0, count);
+        var colors = new byte[total * 3];
         var index = 0;
 
         foreach (var led in leds)
         {
+            if (index >= total)
+            {
+                break;
+            }
+
             colors[index * 3] = led.R;
             colors[index * 3 + 1] = led.G;
             colors[index * 3 + 2] = led.B;

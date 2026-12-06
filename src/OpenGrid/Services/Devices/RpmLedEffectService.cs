@@ -15,8 +15,21 @@ public interface IRpmLedEffectService : IDisposable
         TelemetryRecord? telemetry,
         SteamGame? game = null);
 
+    RpmLedEffectSnapshot? Evaluate(
+        string deviceId,
+        int ledCount,
+        string? defaultPresetId,
+        IEnumerable<PresetOverride> overrides,
+        TelemetryRecord? telemetry,
+        SteamGame? game = null);
+
     /// <summary>First frame of the default preset, used when opening a connection.</summary>
     IReadOnlyList<Color>? GetInitialLeds(IRpmLedTelemetryDevice device);
+
+    IReadOnlyList<Color>? GetInitialLeds(
+        int ledCount,
+        string? defaultPresetId,
+        IEnumerable<PresetOverride> overrides);
 
     void Reset(string deviceId);
 }
@@ -55,20 +68,33 @@ public sealed class RpmLedEffectService : IRpmLedEffectService
         SteamGame? game = null)
     {
         ArgumentNullException.ThrowIfNull(device);
+        return Evaluate(device.Id, device.RpmLedCount, device.DefaultLedPresetId, device.LedOverrides, telemetry, game);
+    }
+
+    public RpmLedEffectSnapshot? Evaluate(
+        string deviceId,
+        int ledCount,
+        string? defaultPresetId,
+        IEnumerable<PresetOverride> overrides,
+        TelemetryRecord? telemetry,
+        SteamGame? game = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(deviceId);
+        ArgumentNullException.ThrowIfNull(overrides);
 
         if (telemetry is null)
         {
             return null;
         }
 
-        var preset = device.LedOverrides.ResolvePreset(
-            device.DefaultLedPresetId,
+        var preset = overrides.ResolvePreset(
+            defaultPresetId,
             game?.AppId,
             telemetry.Car.Name,
             _presetService.GetById);
 
-        var (leds, flickerFrame) = ResolveLeds(preset, telemetry, device.RpmLedCount);
-        var lightsOn = ResolveLightsOn(device.Id, flickerFrame);
+        var (leds, flickerFrame) = ResolveLeds(preset, telemetry, ledCount);
+        var lightsOn = ResolveLightsOn(deviceId, flickerFrame);
 
         return new RpmLedEffectSnapshot(leds, lightsOn);
     }
@@ -76,14 +102,23 @@ public sealed class RpmLedEffectService : IRpmLedEffectService
     public IReadOnlyList<Color>? GetInitialLeds(IRpmLedTelemetryDevice device)
     {
         ArgumentNullException.ThrowIfNull(device);
+        return GetInitialLeds(device.RpmLedCount, device.DefaultLedPresetId, device.LedOverrides);
+    }
 
-        var preset = device.LedOverrides.ResolvePreset(
-            device.DefaultLedPresetId,
+    public IReadOnlyList<Color>? GetInitialLeds(
+        int ledCount,
+        string? defaultPresetId,
+        IEnumerable<PresetOverride> overrides)
+    {
+        ArgumentNullException.ThrowIfNull(overrides);
+
+        var preset = overrides.ResolvePreset(
+            defaultPresetId,
             null,
             null,
             _presetService.GetById);
 
-        var leds = Enumerable.Repeat(RpmLedSegment.OffLed, device.RpmLedCount).ToList();
+        var leds = Enumerable.Repeat(RpmLedSegment.OffLed, ledCount).ToList();
         var hasEnabledEffect = false;
 
         foreach (var effect in preset?.Configuration.Effects ?? [])
@@ -93,22 +128,7 @@ public sealed class RpmLedEffectService : IRpmLedEffectService
                 continue;
             }
 
-            if (effect.Type == LedEffectType.Rpm)
-            {
-                hasEnabledEffect = true;
-                var firstFrame = RpmLedSegment.Normalize(effect.RpmSegments, device.RpmLedCount)
-                    .FirstOrDefault();
-                if (firstFrame is not null)
-                {
-                    OverlayFrame(leds, firstFrame.Leds);
-                }
-            }
-            else if (effect.Type == LedEffectType.RpmGradient)
-            {
-                // A gradient has no LEDs lit before the lowest configured
-                // stop, which is also its state before telemetry arrives.
-                hasEnabledEffect = true;
-            }
+            hasEnabledEffect = effect.ApplyInitial(leds, ledCount) || hasEnabledEffect;
         }
 
         return hasEnabledEffect ? leds : null;
@@ -165,70 +185,14 @@ public sealed class RpmLedEffectService : IRpmLedEffectService
 
         for (var i = 0; i < effects.Count; i++)
         {
-            var effect = effects[i];
-            switch (effect.Type)
+            var effectFlicker = effects[i].Apply(leds, telemetry, ledCount, thresholdPercent, i.ToString());
+            if (effectFlicker is not null)
             {
-                case LedEffectType.Rpm:
-                {
-                    var frame = SelectActiveFrame(
-                        thresholdPercent,
-                        RpmLedSegment.Normalize(effect.RpmSegments, ledCount));
-                    if (frame is null)
-                    {
-                        continue;
-                    }
-
-                    OverlayFrame(leds, frame.Leds);
-                    if (frame.Flicker)
-                    {
-                        flicker ??= new FlickerSettings($"{i}:{frame.ThresholdPercent}", frame.FlickerMs);
-                    }
-
-                    break;
-                }
-                case LedEffectType.RpmGradient:
-                {
-                    var color = RpmGradientStop.GetColor(
-                        RpmGradientStop.Normalize(effect.GradientStops),
-                        thresholdPercent);
-                    var litCount = Math.Min(ledCount, (int)Math.Floor(thresholdPercent / 100f * ledCount));
-                    for (var led = 0; led < litCount; led++)
-                    {
-                        leds[led] = color;
-                    }
-
-                    var flashAt = Math.Clamp(
-                        effect.GradientFlickerThresholdPercent,
-                        RpmGradientStop.MinThresholdPercent,
-                        RpmGradientStop.MaxThresholdPercent);
-                    if (effect.GradientFlicker && thresholdPercent >= flashAt)
-                    {
-                        flicker ??= new FlickerSettings(
-                            $"gradient:{i}:{flashAt}",
-                            Math.Clamp(effect.GradientFlickerMs,
-                                RpmLedSegment.MinFlickerMs,
-                                RpmLedSegment.MaxFlickerMs));
-                    }
-
-                    break;
-                }
+                flicker ??= new FlickerSettings(effectFlicker.Id, effectFlicker.IntervalMs);
             }
         }
 
         return (leds, flicker);
-    }
-
-    private static void OverlayFrame(IList<Color> leds, IReadOnlyList<Color> frame)
-    {
-        for (var i = 0; i < leds.Count && i < frame.Count; i++)
-        {
-            // Black is treated as transparent when effects are layered, so an
-            // LED not set by a later effect keeps the earlier effect's colour.
-            if (frame[i] != RpmLedSegment.OffLed)
-            {
-                leds[i] = frame[i];
-            }
-        }
     }
 
     private bool ResolveLightsOn(string deviceId, FlickerSettings? flicker)

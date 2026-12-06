@@ -7,6 +7,7 @@ public class SoundDevice : IDevice
     public required string Name { get; init; }
     public string? Description { get; set; }
     public bool IsEnabled { get; set; }
+    public DateTime LastModified { get; set; }
     public DeviceConnectionStatus Status { get; set; }
 
     /// <summary>

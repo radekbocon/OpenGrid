@@ -8,6 +8,7 @@ public interface IDevice
     string? Description { get; set; }
     bool IsEnabled { get; set; }
     DeviceConnectionStatus Status { get; }
+    DateTime LastModified { get; set; }
 }
 
 public enum DeviceConnectionStatus

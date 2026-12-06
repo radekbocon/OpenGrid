@@ -3,6 +3,7 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:avalonia="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+    xmlns:controls="clr-namespace:OpenGrid.Controls"
     xmlns:vm="using:OpenGrid.ViewModels"
     x:DataType="vm:RpmLedEffectViewModel">
 
@@ -40,27 +41,7 @@
                         Background="{DynamicResource MaterialTextFieldBoxBackgroundBrush}"
                         CornerRadius="4">
                         <Grid RowDefinitions="Auto,Auto" RowSpacing="8">
-                            <ItemsControl Grid.Row="1" ItemsSource="{Binding Leds}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <StackPanel Orientation="Horizontal" Spacing="2" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:RpmLedCellViewModel">
-                                        <ColorPicker
-                                            Width="24"
-                                            Height="24"
-                                            MinWidth="24"
-                                            Margin="0"
-                                            HorizontalAlignment="Center"
-                                            CornerRadius="4"
-                                            IsAlphaEnabled="False"
-                                            ToolTip.Tip="Black turns this LED off"
-                                            Color="{Binding Color, Mode=TwoWay}" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                            <controls:LedControl Grid.Row="1" Leds="{Binding Leds}" />
 
                             <Grid
                                 Grid.Row="0"

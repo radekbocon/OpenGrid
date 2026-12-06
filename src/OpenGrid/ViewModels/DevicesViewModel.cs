@@ -25,6 +25,7 @@ public partial class DevicesViewModel : ViewModelBase
     private readonly IRpmLedEffectService _rpmLedEffectService;
     private readonly ICarConfigService _carConfigService;
     private bool _isStatusSubscribed;
+    private string? _requestedDeviceId;
 
     public ObservableCollection<DeviceItemViewModel> Devices { get; }
 
@@ -61,6 +62,11 @@ public partial class DevicesViewModel : ViewModelBase
         Devices = [];
     }
 
+    public override void SetParameters(params object[] parameters)
+    {
+        _requestedDeviceId = parameters.FirstOrDefault() as string;
+    }
+
     protected override Task OnLoadedAsync()
     {
         if (!_isStatusSubscribed)
@@ -76,7 +82,9 @@ public partial class DevicesViewModel : ViewModelBase
             Devices.Add(CreateDeviceItem(device));
         }
         OnPropertyChanged(nameof(HasDevices));
-        SelectedDevice = Devices.FirstOrDefault();
+        SelectedDevice = Devices.FirstOrDefault(device => device.Device?.Id == _requestedDeviceId)
+                         ?? Devices.FirstOrDefault();
+        _requestedDeviceId = null;
         return base.OnLoadedAsync();
     }
 

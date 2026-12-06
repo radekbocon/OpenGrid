@@ -21,6 +21,7 @@ public class SoundDeviceSerializer : IDeviceSerializer
                 Name = dto.Name,
                 Description = dto.Description,
                 IsEnabled = dto.IsEnabled,
+                LastModified = dto.LastModified,
                 DefaultBassShakerPresetId = dto.DefaultBassShakerPresetId,
                 BassShakerOverrides = dto.BassShakerOverrides ?? [],
                 BassShaker = dto.BassShaker,
@@ -41,6 +42,7 @@ public class SoundDeviceSerializer : IDeviceSerializer
             Name = device.Name,
             Description = device.Description,
             IsEnabled = device.IsEnabled,
+            LastModified = device.LastModified,
             DefaultBassShakerPresetId = soundDevice?.DefaultBassShakerPresetId,
             BassShakerOverrides = soundDevice?.BassShakerOverrides ?? [],
             BassShaker = soundDevice?.BassShaker,
@@ -56,6 +58,7 @@ public class SoundDeviceSerializer : IDeviceSerializer
         public required string Name { get; init; }
         public string? Description { get; init; }
         public required bool IsEnabled { get; init; }
+        public DateTime LastModified { get; init; }
         public string? DefaultBassShakerPresetId { get; init; }
         public List<BassShakerPresetOverride>? BassShakerOverrides { get; init; }
         public BassShakerConfiguration? BassShaker { get; init; }

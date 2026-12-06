@@ -8,8 +8,6 @@ namespace OpenGrid.ViewModels;
 
 /// <summary>
 /// Shared shell for an LED effect: name, enable toggle and remove action.
-/// Effect-specific settings live in the derived view model and its matching
-/// view, resolved by <see cref="ViewLocator"/>.
 /// </summary>
 public abstract partial class LedEffectViewModel : ViewModelBase
 {
@@ -17,25 +15,27 @@ public abstract partial class LedEffectViewModel : ViewModelBase
     private readonly Action<LedEffectViewModel> _onRemove;
     private bool _isLoading = true;
 
-    public LedEffectSettings Settings { get; }
-    public LedEffectType EffectType => Settings.Type;
-    public string EffectName => Settings.Type.GetDisplayName();
+    public LedEffect Effect { get; }
+    public LedEffectType EffectType => Effect.Type;
+    public string EffectName => Effect.Type.GetDisplayName();
 
     [ObservableProperty]
     public partial bool IsEnabled { get; set; }
 
+    [ObservableProperty]
+    public partial bool IsExpanded { get; set; }
+
     protected LedEffectViewModel(
-        LedEffectSettings settings,
+        LedEffect effect,
         Action onChanged,
         Action<LedEffectViewModel> onRemove)
     {
-        Settings = settings;
+        Effect = effect;
         _onChanged = onChanged;
         _onRemove = onRemove;
-        IsEnabled = settings.IsEnabled;
+        IsEnabled = effect.IsEnabled;
     }
 
-    /// <summary>Call after a derived view model has loaded its settings.</summary>
     protected void CompleteInitialization() => _isLoading = false;
 
     protected void NotifyChanged()
@@ -48,11 +48,10 @@ public abstract partial class LedEffectViewModel : ViewModelBase
 
     partial void OnIsEnabledChanged(bool value)
     {
-        Settings.IsEnabled = value;
+        Effect.IsEnabled = value;
         NotifyChanged();
     }
 
-    /// <summary>Adapts frames to a new preset-level LED count.</summary>
     public virtual void Resize(int ledCount)
     {
     }

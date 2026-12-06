@@ -31,13 +31,14 @@
                 MaxWidth="{StaticResource MaxPageWidth}"
                 Margin="0,0,12,0"
                 Spacing="12">
+
                 <TextBlock
                     Margin="0,0,0,4"
                     VerticalAlignment="Center"
                     Classes="Headline6"
-                    Text="Select a game to connect" />
+                    Text="Installed Games" />
 
-                <controls:Card Padding="1">
+                <controls:Card Padding="0">
                     <ItemsControl ItemsSource="{Binding Games}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:GameItemViewModel">
@@ -146,6 +147,105 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </controls:Card>
+
+                <TextBlock
+                    Classes="Headline6"
+                    IsVisible="{Binding HasLastSession}"
+                    Text="Last Session" />
+
+                <controls:Card Cursor="Hand" IsVisible="{Binding HasLastSession}">
+                    <Interaction.Behaviors>
+                        <EventTriggerBehavior EventName="Tapped">
+                            <InvokeCommandAction Command="{Binding OpenLastSessionCommand}" />
+                        </EventTriggerBehavior>
+                    </Interaction.Behaviors>
+                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
+                        <TextBlock
+                            Grid.Column="0"
+                            Margin="4"
+                            Classes="Body2"
+                            Opacity="0.6"
+                            Text="{Binding LastSession.StartTime}" />
+                        <StackPanel
+                            Grid.Row="1"
+                            Grid.Column="0"
+                            Margin="4"
+                            Orientation="Horizontal"
+                            Spacing="4">
+                            <TextBlock Classes="Subtitle1" Text="{Binding LastSession.Game.Name}" />
+                            <TextBlock Classes="Subtitle1" Text="|" />
+                            <TextBlock Classes="Subtitle1" Text="{Binding LastSession.Type}" />
+                            <TextBlock Classes="Subtitle1" Text="|" />
+                            <TextBlock Classes="Subtitle1" Text="{Binding LastSession.LapInfo.Count, StringFormat='Laps: {0}'}" />
+                        </StackPanel>
+                        <StackPanel
+                            Grid.Row="2"
+                            Grid.Column="0"
+                            Margin="4"
+                            Orientation="Horizontal"
+                            Spacing="4">
+                            <TextBlock Classes="Body2" Text="{Binding LastSession.Car}" />
+                            <TextBlock Classes="Body2" Text="|" />
+                            <TextBlock Classes="Body2" Text="{Binding LastSession.Track}" />
+                        </StackPanel>
+                        <avalonia:MaterialIcon
+                            Grid.RowSpan="3"
+                            Grid.Column="1"
+                            Margin="12,0,4,0"
+                            VerticalAlignment="Center"
+                            IconSize="24"
+                            Kind="ChevronRight" />
+                    </Grid>
+                </controls:Card>
+
+                <TextBlock
+                    Classes="Headline6"
+                    IsVisible="{Binding HasFavoriteDevices}"
+                    Text="Devices" />
+
+                <ItemsControl ItemsSource="{Binding FavoriteDevices}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid ColumnSpacing="8" Columns="3" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:FavoriteDeviceViewModel">
+                            <controls:Card Padding="12">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <StackPanel Spacing="8">
+                                        <TextBlock
+                                            VerticalAlignment="Center"
+                                            Classes="Subtitle1"
+                                            Text="{Binding Name}"
+                                            TextTrimming="CharacterEllipsis" />
+                                        <TextBlock
+                                            Classes="Body2"
+                                            Foreground="{DynamicResource MaterialBodyBrush}"
+                                            Text="{Binding Status}" />
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Button
+                                                Padding="4"
+                                                HorizontalAlignment="Left"
+                                                Classes="Flat"
+                                                Command="{Binding OpenDetailsCommand}"
+                                                Content="{avalonia:MaterialIconExt IconSize=24,
+                                                                                   Kind=Settings}" />
+                                            <ToggleSwitch IsChecked="{Binding IsEnabled, Mode=TwoWay}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <avalonia:MaterialIcon
+                                        Grid.Column="1"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        IconSize="64"
+                                        Kind="{Binding IconKind}"
+                                        Opacity="0.4" />
+                                </Grid>
+                            </controls:Card>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
             </StackPanel>
         </ScrollViewer>
     </DockPanel>

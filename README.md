@@ -17,28 +17,30 @@ Includes and launches shared memory bridge inside games proton prefix.
 - Launch game and connect to telemetry in one click
 - Show live dashboards on the phone, tablet or host machine
 - Record sessions, view and compare laps on the charts
-- Basic bass shaker support (more effects are coming)
-- RPM LEDs for Moza wheels - tested with r9 + CS V2P
-- Create Bass Shaker and LEDs presets for specific games, cars, or a game + car combination
+- Basic bass shaker support
+- Telemetry and Button LEDs for Moza wheels - tested with r9 + CS V2P
 - Tray icon
 - Color themes
 - Few configuration options such as:
   - Automatically connect to the game's telemetry when started
   - Automatically record sessions
   - Automatically launch dashboards on preferred display
+  - Set different haptic and LED presets per game and car
 
 ### Screenshots
 
 <img src="screenshots/home-page.png" alt="drawing" width="600"/>
 <img src="screenshots/session-details.png" alt="drawing" width="600"/>
+<img src="screenshots/preset-led.png" alt="drawing" width="600"/>
 <img src="screenshots/dash.png" alt="drawing" width="600"/>
 
 ## Architecture
 
 Built with [Avalonia UI](https://avaloniaui.net/) (.NET)
 
-Follows the **MVVM pattern** using `CommunityToolkit.Mvvm` with dependency injection via `Microsoft.Extensions.DependencyInjection`.
-Dashboards are built with html and served via http, live data sent via websockets.
+Follows the **MVVM pattern** using `CommunityToolkit.Mvvm` with dependency injection.
+Dashboards are built with html and served via http, live data sent via websockets. 
+Sessions are saved in to SQLite database.
 
 ## Getting Started
 
@@ -60,7 +62,7 @@ The build automatically publishes `OpenGridBridge` as a single-file Win-x64 exec
 
 ## Contributing
 
-You are welcome to open PRs. Please make sure your code tested and consistent with the existing architecture and style. 
+You are welcome to open PRs against `develop` branch. Please make sure your code is tested and consistent with the existing architecture and style. 
 AI-assisted contributions are allowed as long as the code is good quality and 100% reviewed by human who understands it.
 
 Feel free to open issues for any feature requests or bugs.
@@ -70,5 +72,6 @@ Feel free to open issues for any feature requests or bugs.
 - Map more data
 - Support and test more games
 - Improve session analysis screen
-- Add devices support
+- Support more devices
+- Add more haptic and LED effects
 - much more!

@@ -94,30 +94,11 @@ public sealed class LedPresetService : ILedPresetService
     private static void NormalizeConfiguration(LedPresetConfiguration configuration)
     {
         configuration.LedCount = Math.Max(MinLeds, configuration.LedCount);
-        configuration.Effects.RemoveAll(static effect =>
-            effect is not { } settings || !Enum.IsDefined(settings.Type));
+        configuration.Effects.RemoveAll(static effect => effect is null);
 
         foreach (var effect in configuration.Effects)
         {
-            if (effect.Type == LedEffectType.Rpm)
-            {
-                if (effect.RpmSegments.Count == 0)
-                {
-                    effect.RpmSegments = RpmLedSegment.CreateDefault(configuration.LedCount);
-                }
-            }
-            else if (effect.Type == LedEffectType.RpmGradient)
-            {
-                effect.GradientStops = RpmGradientStop.Normalize(effect.GradientStops);
-                effect.GradientFlickerThresholdPercent = Math.Clamp(
-                    effect.GradientFlickerThresholdPercent,
-                    RpmGradientStop.MinThresholdPercent,
-                    RpmGradientStop.MaxThresholdPercent);
-                effect.GradientFlickerMs = Math.Clamp(
-                    effect.GradientFlickerMs,
-                    RpmLedSegment.MinFlickerMs,
-                    RpmLedSegment.MaxFlickerMs);
-            }
+            effect.Normalize(configuration.LedCount);
         }
     }
 
@@ -176,27 +157,24 @@ public sealed class LedPresetService : ILedPresetService
 
         var effects = (dtoConfiguration.Effects ?? [])
             .Where(static effect => effect is not null)
-            .Select(static effect => new LedEffectSettings
-            {
-                Type = effect.Type,
-                IsEnabled = effect.IsEnabled,
-                RpmSegments = ParseSegments(effect.RpmSegments),
-                GradientStops = ParseGradientStops(effect.GradientStops),
-                GradientFlicker = effect.GradientFlicker,
-                GradientFlickerThresholdPercent = effect.GradientFlickerThresholdPercent,
-                GradientFlickerMs = effect.GradientFlickerMs,
-            })
+            .Select(static effect => CreateEffectFromDto(effect))
+            .OfType<LedEffect>()
             .ToList();
 
         // Migrate presets saved before a preset could hold multiple effects.
         if (dtoConfiguration.Effects is null)
         {
-            effects.Add(new LedEffectSettings
+            var legacyType = dtoConfiguration.EffectType ?? LedEffectType.Rpm;
+            var legacyEffect = CreateEffectFromDto(new LedEffectDto
             {
-                Type = dtoConfiguration.EffectType ?? LedEffectType.Rpm,
+                Type = legacyType,
                 IsEnabled = true,
-                RpmSegments = ParseSegments(dtoConfiguration.RpmSegments),
+                RpmSegments = dtoConfiguration.RpmSegments,
             });
+            if (legacyEffect is not null)
+            {
+                effects.Add(legacyEffect);
+            }
         }
 
         return new LedPreset
@@ -209,6 +187,68 @@ public sealed class LedPresetService : ILedPresetService
                 Effects = effects,
             },
         };
+    }
+
+    private static LedEffect? CreateEffectFromDto(LedEffectDto dto)
+    {
+        if (!Enum.IsDefined(dto.Type))
+        {
+            return null;
+        }
+
+        LedEffect effect = dto.Type switch
+        {
+            LedEffectType.Rpm => new RpmSegmentedLedEffect
+            {
+                Segments = ParseSegments(dto.RpmSegments),
+            },
+            LedEffectType.RpmGradient => new RpmGradientLedEffect
+            {
+                GradientStops = ParseGradientStops(dto.GradientStops),
+                GradientFlicker = dto.GradientFlicker,
+                GradientFlickerThresholdPercent = dto.GradientFlickerThresholdPercent,
+                GradientFlickerMs = dto.GradientFlickerMs,
+            },
+            LedEffectType.PitLimiter => new PitLimiterLedEffect
+            {
+                StaticLeds = ParseColors(dto.StaticLeds),
+                StaticFlicker = dto.StaticFlicker,
+                StaticFlickerMs = dto.StaticFlickerMs,
+            },
+            LedEffectType.BlueFlag => new BlueFlagLedEffect
+            {
+                StaticLeds = ParseColors(dto.StaticLeds),
+                StaticFlicker = dto.StaticFlicker,
+                StaticFlickerMs = dto.StaticFlickerMs,
+            },
+            LedEffectType.YellowFlag => new YellowFlagLedEffect
+            {
+                StaticLeds = ParseColors(dto.StaticLeds),
+                StaticFlicker = dto.StaticFlicker,
+                StaticFlickerMs = dto.StaticFlickerMs,
+            },
+            LedEffectType.AbsActive => new AbsActiveLedEffect
+            {
+                StaticLeds = ParseColors(dto.StaticLeds),
+                StaticFlicker = dto.StaticFlicker,
+                StaticFlickerMs = dto.StaticFlickerMs,
+            },
+            LedEffectType.TcActive => new TcActiveLedEffect
+            {
+                StaticLeds = ParseColors(dto.StaticLeds),
+                StaticFlicker = dto.StaticFlicker,
+                StaticFlickerMs = dto.StaticFlickerMs,
+            },
+            _ => null!,
+        };
+
+        if (effect is null)
+        {
+            return null;
+        }
+
+        effect.IsEnabled = dto.IsEnabled;
+        return effect;
     }
 
     private static List<RpmLedSegment> ParseSegments(IEnumerable<RpmLedSegmentDto>? segments) =>
@@ -228,6 +268,11 @@ public sealed class LedPresetService : ILedPresetService
                 string.IsNullOrWhiteSpace(stop.Color) ? RpmLedSegment.OffLed : Color.Parse(stop.Color)))
             .ToList();
 
+    private static List<Color> ParseColors(IEnumerable<string>? leds) =>
+        (leds ?? [])
+            .Select(static led => string.IsNullOrWhiteSpace(led) ? RpmLedSegment.OffLed : Color.Parse(led))
+            .ToList();
+
     private static LedPresetDto ToDto(LedPreset preset)
     {
         return new LedPresetDto
@@ -239,33 +284,59 @@ public sealed class LedPresetService : ILedPresetService
                 LedCount = preset.Configuration.LedCount,
                 Effects = preset.Configuration.Effects
                     .Where(static effect => effect is not null)
-                    .Select(static effect => new LedEffectSettingsDto
-                    {
-                        Type = effect.Type,
-                        IsEnabled = effect.IsEnabled,
-                        RpmSegments = effect.RpmSegments
-                            .Select(static segment => new RpmLedSegmentDto
-                            {
-                                ThresholdPercent = segment.ThresholdPercent,
-                                Flicker = segment.Flicker,
-                                FlickerMs = segment.FlickerMs,
-                                Leds = segment.Leds.Select(static led => led.ToString()).ToList(),
-                            })
-                            .ToList(),
-                        GradientStops = effect.GradientStops
-                            .Select(static stop => new RpmGradientStopDto
-                            {
-                                ThresholdPercent = stop.ThresholdPercent,
-                                Color = stop.Color.ToString(),
-                            })
-                            .ToList(),
-                        GradientFlicker = effect.GradientFlicker,
-                        GradientFlickerThresholdPercent = effect.GradientFlickerThresholdPercent,
-                        GradientFlickerMs = effect.GradientFlickerMs,
-                    })
+                    .Select(static effect => ToDto(effect))
                     .ToList(),
             },
         };
+    }
+
+    private static LedEffectDto ToDto(LedEffect effect)
+    {
+        var dto = new LedEffectDto
+        {
+            Type = effect.Type,
+            IsEnabled = effect.IsEnabled,
+        };
+
+        switch (effect)
+        {
+            case RpmSegmentedLedEffect rpm:
+                return dto with
+                {
+                    RpmSegments = rpm.Segments
+                        .Select(static segment => new RpmLedSegmentDto
+                        {
+                            ThresholdPercent = segment.ThresholdPercent,
+                            Flicker = segment.Flicker,
+                            FlickerMs = segment.FlickerMs,
+                            Leds = segment.Leds.Select(static led => led.ToString()).ToList(),
+                        })
+                        .ToList(),
+                };
+            case RpmGradientLedEffect gradient:
+                return dto with
+                {
+                    GradientStops = gradient.GradientStops
+                        .Select(static stop => new RpmGradientStopDto
+                        {
+                            ThresholdPercent = stop.ThresholdPercent,
+                            Color = stop.Color.ToString(),
+                        })
+                        .ToList(),
+                    GradientFlicker = gradient.GradientFlicker,
+                    GradientFlickerThresholdPercent = gradient.GradientFlickerThresholdPercent,
+                    GradientFlickerMs = gradient.GradientFlickerMs,
+                };
+            case StaticLedTriggerEffect staticEffect:
+                return dto with
+                {
+                    StaticLeds = staticEffect.StaticLeds.Select(static led => led.ToString()).ToList(),
+                    StaticFlicker = staticEffect.StaticFlicker,
+                    StaticFlickerMs = staticEffect.StaticFlickerMs,
+                };
+            default:
+                return dto;
+        }
     }
 
     private static void SaveToFile(LedPreset preset)
@@ -309,7 +380,7 @@ public sealed class LedPresetService : ILedPresetService
     private class LedPresetConfigurationDto
     {
         public int? LedCount { get; init; }
-        public List<LedEffectSettingsDto>? Effects { get; init; }
+        public List<LedEffectDto>? Effects { get; init; }
 
         // Legacy fields, read only. Presets written before effects were
         // introduced stored a single effect directly on the configuration.
@@ -320,7 +391,7 @@ public sealed class LedPresetService : ILedPresetService
         public List<RpmLedSegmentDto>? RpmSegments { get; init; }
     }
 
-    private class LedEffectSettingsDto
+    private record LedEffectDto
     {
         public LedEffectType Type { get; init; }
         public bool IsEnabled { get; init; } = true;
@@ -332,6 +403,10 @@ public sealed class LedPresetService : ILedPresetService
 
         // Presets saved before this setting existed keep the original timing.
         public int GradientFlickerMs { get; init; } = RpmLedSegment.DefaultFlickerMs;
+
+        public List<string>? StaticLeds { get; init; }
+        public bool StaticFlicker { get; init; }
+        public int StaticFlickerMs { get; init; } = RpmLedSegment.DefaultFlickerMs;
     }
 
     private class RpmLedSegmentDto
