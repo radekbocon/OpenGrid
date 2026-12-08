@@ -1,32 +1,36 @@
+using System.Diagnostics;
+using System.Numerics;
+using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using OpenGrid.Models.Telemetry;
-using Vector3 = System.Numerics.Vector3;
 
 namespace OpenGrid.Services.Telemetry;
 
 public class DebugTelemetryClient : ITelemetryClient
 {
-    private bool _connected;
-    private int _tick;
-    private readonly Random _random = new(1337);
+    private const string ScenarioResourceName = "OpenGrid.DebugTelemetrySession.json";
+    private static readonly DebugTelemetryScenario Scenario = LoadScenario();
 
-    public async Task<bool> ConnectAsync(CancellationToken cancellationToken)
+    private readonly Stopwatch _playbackTimer = new();
+    private bool _connected;
+
+    public Task<bool> ConnectAsync(CancellationToken cancellationToken)
     {
-        try
+        if (cancellationToken.IsCancellationRequested)
         {
-            _connected = true;
-            _tick = 0;
-            return true;
+            return Task.FromResult(false);
         }
-        catch
-        {
-            _connected = false;
-            return false;
-        }
+
+        _playbackTimer.Restart();
+        _connected = true;
+        return Task.FromResult(true);
     }
 
     public void Stop()
     {
         _connected = false;
+        _playbackTimer.Reset();
     }
 
     public TelemetryRecord? ReadTelemetry()
@@ -36,96 +40,187 @@ public class DebugTelemetryClient : ITelemetryClient
             return null;
         }
 
-        _tick++;
-        // Generate a small, predictable, fake telemetry snapshot
-        var now = DateTime.UtcNow;
-        var speed = 60f + (float)Math.Sin(_tick * 0.3) * 40f; // 20-100 range
-        var gas = 0.4f + (float)((Math.Sin(_tick * 0.2) + 1) * 0.25); // 0.4 - 0.95
-        var brake = Math.Max(0f, (float)Math.Sin(_tick * 0.25) * 0.2f);
-        var clutch = 0f;
-        var steer = (float)Math.Sin(_tick * 0.15); // -20..20 deg
-        var fuel = Math.Max(0f, 100f - _tick * 0.25f);
+        var elapsed = _playbackTimer.Elapsed.TotalSeconds;
+        var loopCount = (int)(elapsed / Scenario.DurationSeconds);
+        var playbackTime = elapsed % Scenario.DurationSeconds;
+        var sample = GetSampleAt(playbackTime);
+        var speedMps = sample.SpeedKmh / 3.6f;
+        var firstSample = Scenario.Samples[0];
+        var fuelBurnPerSecond = (firstSample.Fuel - Scenario.Samples[^1].Fuel) / (float)Scenario.DurationSeconds;
+        var fuel = Math.Max(0f, firstSample.Fuel - (float)elapsed * fuelBurnPerSecond);
+        var frontWheelSpeed = speedMps * (1f + sample.FrontWheelSlipRatio);
+        var rearWheelSpeed = speedMps * (1f + sample.RearWheelSlipRatio);
 
-        var currentLap = (_tick / 1000) + 1;
-        var currentGear = (Gear)(_tick % 8);
-        var engineRpm = 0f + (float)(Math.Abs(Math.Sin(_tick * 0.01)) * 12000f);
-        var abs = Math.Clamp((brake - 0.05f) / 0.15f, 0f, 1f);
-        var tc = Math.Clamp((gas - 0.6f) / 0.35f, 0f, 1f);
-        var speedMps = speed / 3.6f;
-        var wheelSpeed = speedMps * (1f + tc - abs);
-        var wheelSpeeds = new TireStats(wheelSpeed, wheelSpeed, wheelSpeed * 1.05f, wheelSpeed * 1.05f);
-        float[] temps = [
-            85f + (float)_random.NextDouble() * 15f,
-            87f + (float)_random.NextDouble() * 15f, 
-            82f + (float)_random.NextDouble() * 10f, 
-            84f + (float)_random.NextDouble() * 10f
-        ];
-        float[] pressures = [
-            85f + (float)_random.NextDouble() * 15f,
-            87f + (float)_random.NextDouble() * 15f, 
-            82f + (float)_random.NextDouble() * 10f, 
-            84f + (float)_random.NextDouble() * 10f
-        ];
-
-        var lapTime = TimeSpan.FromSeconds(75 + (_tick % 30));
-        var lastLapTime = TimeSpan.FromSeconds(85 + (_tick % 10));
-        var bestLapTime = TimeSpan.FromSeconds(82);
-        var deltaMs = (float)(Math.Sin(_tick * 0.1) * 3000);
-        var deltaLapTime = TimeSpan.FromMilliseconds(deltaMs);
-
-        var snapshot = new TelemetryRecord
+        return new TelemetryRecord
         {
-            Timestamp = now,
-            Car = Car.Create("Debug Car"),
-            Track = Track.Create("Debug Track"),
-            SessionType = SessionType.Race,
-            CurrentLap = currentLap,
-            SpeedKmh = speed,
-            Gas = gas,
-            Brake = brake,
-            Clutch = clutch,
-            SteerAngle = steer,
+            Timestamp = DateTime.UtcNow,
+            Car = Car.Create(Scenario.CarName),
+            Track = Track.Create(Scenario.TrackName),
+            SessionType = Scenario.SessionType,
+            CurrentLap = Scenario.CurrentLap + loopCount,
+            SpeedKmh = sample.SpeedKmh,
+            Gas = sample.Gas,
+            Brake = sample.Brake,
+            Clutch = 0f,
+            SteerAngle = sample.SteerAngle,
             Fuel = fuel,
-            CurrentGear = currentGear,
-            EngineRpm = engineRpm,
-            TireTemperatures = TireStats.FromArray(temps),
-            WheelSpeeds = wheelSpeeds,
-            LapTime = lapTime,
-            LastLapTime = lastLapTime,
-            BestLapTime = bestLapTime,
-            DeltaLapTime = deltaLapTime,
-            IsDeltaPositive = deltaMs > 0,
-            Position = (_tick / 100) % 20 + 1,
-            AbsSetting = (_tick / 50) % 4,
-            Tc1Setting = (_tick / 30) % 12,
-            Tc2Setting = (_tick / 30) % 12,
-            Abs = abs,
-            Tc = tc,
-            EngineMap = (_tick / 100) % 8 + 1,
-            BrakeBias = 58f + (float)Math.Sin(_tick * 0.05) * 10f,
-            Distance = (float)(_tick * 1.5),
-            MaxRpm = 12000f,
-            TirePressures = TireStats.FromArray(pressures),
+            CurrentGear = (Gear)sample.Gear,
+            EngineRpm = sample.EngineRpm,
+            TireTemperatures = TireStats.FromArray(Scenario.TireTemperatures),
+            WheelSpeeds = new TireStats(frontWheelSpeed, frontWheelSpeed, rearWheelSpeed, rearWheelSpeed),
+            LapTime = TimeSpan.FromSeconds(playbackTime),
+            LastLapTime = TimeSpan.FromSeconds(Scenario.LastLapTimeSeconds),
+            BestLapTime = TimeSpan.FromSeconds(Scenario.BestLapTimeSeconds),
+            DeltaLapTime = TimeSpan.Zero,
+            IsDeltaPositive = false,
+            Position = Scenario.StartingPosition,
+            AbsSetting = Scenario.AbsSetting,
+            Tc1Setting = Scenario.Tc1Setting,
+            Tc2Setting = Scenario.Tc2Setting,
+            Abs = sample.Abs,
+            Tc = sample.Tc,
+            EngineMap = Scenario.EngineMap,
+            BrakeBias = Scenario.BrakeBias,
+            Distance = sample.Distance - firstSample.Distance,
+            MaxRpm = Scenario.MaxRpm,
+            TirePressures = TireStats.FromArray(Scenario.TirePressures),
             IsValidLap = true,
-            SectorIndex = currentLap % 3 + 1,
-            LastSectorTime = TimeSpan.FromSeconds((_tick % 1000) switch
-            {
-                < 200 => 0,
-                < 500 => 25.5,
-                < 800 => 55.3,
-                _ => 0
-            }),
-            GForceLat = (float)(Math.Sin(_tick * 0.1) * 1.5),
-            GForceLon = (float)(Math.Cos(_tick * 0.08) * 1.5),
-            CarPosition = new Vector3(
-                100f + (float)Math.Sin(_tick * 0.05f) * 50f,
-                50f + (float)Math.Cos(_tick * 0.03f) * 30f,
-                100f + (float)Math.Cos(_tick * 0.05f) * 50f),
-            IsPitLimiterOn = 100f + (float)Math.Cos(_tick * 0.05f) * 50f > 140,
-            IsAbsActive = abs > 0.2f,
-            IsTcActive = tc > 0.6f,
+            SectorIndex = 0,
+            LastSectorTime = TimeSpan.Zero,
+            GForceLat = sample.GForceLat,
+            GForceLon = sample.GForceLon,
+            CarPosition = new Vector3(sample.Position.X, sample.Position.Y, sample.Position.Z),
+            IsPitLimiterOn = false,
+            IsBlueFlagOn = false,
+            IsYellowFlagOn = false,
+            IsAbsActive = sample.Abs > 0f,
+            IsTcActive = sample.Tc > 0f,
         };
+    }
 
-        return snapshot;
+    private static DebugTelemetrySample GetSampleAt(double playbackTime)
+    {
+        var samples = Scenario.Samples;
+        var nextIndex = 1;
+        while (nextIndex < samples.Count && samples[nextIndex].TimeSeconds < playbackTime)
+        {
+            nextIndex++;
+        }
+
+        var previous = samples[nextIndex - 1];
+        var next = samples[nextIndex];
+        var amount = (float)((playbackTime - previous.TimeSeconds) / (next.TimeSeconds - previous.TimeSeconds));
+
+        return new DebugTelemetrySample
+        {
+            SpeedKmh = Lerp(previous.SpeedKmh, next.SpeedKmh, amount),
+            Gas = Lerp(previous.Gas, next.Gas, amount),
+            Brake = Lerp(previous.Brake, next.Brake, amount),
+            SteerAngle = Lerp(previous.SteerAngle, next.SteerAngle, amount),
+            Gear = amount < 0.5f ? previous.Gear : next.Gear,
+            EngineRpm = Lerp(previous.EngineRpm, next.EngineRpm, amount),
+            Fuel = Lerp(previous.Fuel, next.Fuel, amount),
+            Distance = Lerp(previous.Distance, next.Distance, amount),
+            Abs = Lerp(previous.Abs, next.Abs, amount),
+            Tc = Lerp(previous.Tc, next.Tc, amount),
+            FrontWheelSlipRatio = Lerp(previous.FrontWheelSlipRatio, next.FrontWheelSlipRatio, amount),
+            RearWheelSlipRatio = Lerp(previous.RearWheelSlipRatio, next.RearWheelSlipRatio, amount),
+            GForceLat = Lerp(previous.GForceLat, next.GForceLat, amount),
+            GForceLon = Lerp(previous.GForceLon, next.GForceLon, amount),
+            Position = new DebugTelemetryPosition
+            {
+                X = Lerp(previous.Position.X, next.Position.X, amount),
+                Y = Lerp(previous.Position.Y, next.Position.Y, amount),
+                Z = Lerp(previous.Position.Z, next.Position.Z, amount),
+            },
+        };
+    }
+
+    private static float Lerp(float start, float end, float amount)
+    {
+        return start + (end - start) * amount;
+    }
+
+    private static DebugTelemetryScenario LoadScenario()
+    {
+        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(ScenarioResourceName)
+                           ?? throw new InvalidOperationException($"Embedded debug telemetry scenario '{ScenarioResourceName}' was not found.");
+        var scenario = JsonSerializer.Deserialize<DebugTelemetryScenario>(stream, new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true,
+            Converters = { new JsonStringEnumConverter() },
+        }) ?? throw new InvalidOperationException("The debug telemetry scenario is empty.");
+
+        if (scenario.DurationSeconds <= 0
+            || scenario.Samples.Count < 2
+            || scenario.Samples[0].TimeSeconds != 0
+            || scenario.Samples[^1].TimeSeconds < scenario.DurationSeconds
+            || scenario.TireTemperatures.Length != 4
+            || scenario.TirePressures.Length != 4)
+        {
+            throw new InvalidOperationException("The debug telemetry scenario has invalid timing or tire data.");
+        }
+
+        for (var index = 1; index < scenario.Samples.Count; index++)
+        {
+            if (scenario.Samples[index].TimeSeconds <= scenario.Samples[index - 1].TimeSeconds)
+            {
+                throw new InvalidOperationException("Debug telemetry sample times must be strictly increasing.");
+            }
+        }
+
+        return scenario;
+    }
+
+    private sealed class DebugTelemetryScenario
+    {
+        public double DurationSeconds { get; set; }
+        public string CarName { get; set; } = string.Empty;
+        public string TrackName { get; set; } = string.Empty;
+        public SessionType SessionType { get; set; }
+        public int CurrentLap { get; set; }
+        public int StartingPosition { get; set; }
+        public float MaxRpm { get; set; }
+        public float LastLapTimeSeconds { get; set; }
+        public float BestLapTimeSeconds { get; set; }
+        public int AbsSetting { get; set; }
+        public int Tc1Setting { get; set; }
+        public int Tc2Setting { get; set; }
+        public int EngineMap { get; set; }
+        public float BrakeBias { get; set; }
+        public float[] TireTemperatures { get; set; } = [];
+        public float[] TirePressures { get; set; } = [];
+        public List<DebugTelemetrySample> Samples { get; set; } = [];
+    }
+
+    private sealed class DebugTelemetrySample
+    {
+        public double TimeSeconds { get; set; }
+        public float SpeedKmh { get; set; }
+        public float Gas { get; set; }
+        public float Brake { get; set; }
+        public float SteerAngle { get; set; }
+        public int Gear { get; set; }
+        public float EngineRpm { get; set; }
+        public float Fuel { get; set; }
+        public float Distance { get; set; }
+        public float Abs { get; set; }
+        public float Tc { get; set; }
+        public float FrontWheelSlipRatio { get; set; }
+        public float RearWheelSlipRatio { get; set; }
+        public float GForceLat { get; set; }
+        public float GForceLon { get; set; }
+        public DebugTelemetryPosition Position { get; set; } = new();
+    }
+
+    private sealed class DebugTelemetryPosition
+    {
+        public DebugTelemetryPosition()
+        {
+        }
+
+        public float X { get; set; }
+        public float Y { get; set; }
+        public float Z { get; set; }
     }
 }
