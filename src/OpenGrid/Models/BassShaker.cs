@@ -7,6 +7,7 @@ public enum TelemetryInput
     WheelSpin,
     WheelLock,
     GearShift,
+    RoadVibration,
 }
 
 public enum BassShakerChannel
@@ -126,6 +127,7 @@ public static class TelemetryInputExtensions
             TelemetryInput.WheelSpin => "Wheel Spin",
             TelemetryInput.WheelLock => "Wheel Lock",
             TelemetryInput.GearShift => "Gear Shift",
+            TelemetryInput.RoadVibration => "Road Vibration",
             _ => input.ToString(),
         };
     }
