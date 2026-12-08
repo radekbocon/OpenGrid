@@ -12,6 +12,7 @@
 
     <ItemGroup>
         <AvaloniaResource Include="Assets\**" />
+    <EmbeddedResource Include="Assets\Telemetry\debug-session.json" LogicalName="OpenGrid.DebugTelemetrySession.json" />
     <EmbeddedResource Include="Assets\Dashboards\**\*.html" />
     <EmbeddedResource Include="Assets\Dashboards\**\*.json" />
     <EmbeddedResource Include="Assets\Dashboards\**\*.js" />
