@@ -28,6 +28,7 @@ public static class TelemetryInputFactory
             TelemetryInput.WheelSpin => new WheelSpinEffect(settings, mapping, sampleRate),
             TelemetryInput.WheelLock => new WheelLockEffect(settings, mapping, sampleRate),
             TelemetryInput.GearShift => new GearShiftEffect(settings, mapping, sampleRate),
+            TelemetryInput.RoadVibration => new RoadVibrationEffect(settings, mapping, sampleRate),
             _ => new SilentEffect(settings, mapping, sampleRate),
         };
     }

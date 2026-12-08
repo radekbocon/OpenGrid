@@ -17,7 +17,7 @@ public partial class BassShakerInputViewModel : ViewModelBase
     public ObservableCollection<BassShakerMappingViewModel> Mappings { get; } = [];
     public TelemetryInput Input => Settings.Input;
     public string InputName => GetDisplayName(Settings.Input);
-    public bool UsesWheelSelection => Input is TelemetryInput.WheelSpin or TelemetryInput.WheelLock;
+    public bool UsesWheelSelection => Input is TelemetryInput.WheelSpin or TelemetryInput.WheelLock or TelemetryInput.RoadVibration;
     public bool UsesDuration => Input is TelemetryInput.GearShift;
     public bool UsesDebounce => Input is TelemetryInput.GearShift;
     public bool UsesActivationThresholds => !UsesDuration;

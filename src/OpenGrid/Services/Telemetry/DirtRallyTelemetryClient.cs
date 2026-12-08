@@ -121,6 +121,16 @@ public class DirtRallyTelemetryClient : ITelemetryClient
                 Track = Track.Create("dirt_rally_generic_track"),
                 SpeedKmh = packet.Speed * 3.6f,
                 WheelSpeeds = new TireStats(packet.WheelSpeedFL, packet.WheelSpeedFR, packet.WheelSpeedRL, packet.WheelSpeedRR),
+                SuspensionTravel = new TireStats(
+                    packet.SuspensionPositionFL,
+                    packet.SuspensionPositionFR,
+                    packet.SuspensionPositionRL,
+                    packet.SuspensionPositionRR),
+                SuspensionVelocity = new TireStats(
+                    packet.SuspensionVelocityFL,
+                    packet.SuspensionVelocityFR,
+                    packet.SuspensionVelocityRL,
+                    packet.SuspensionVelocityRR),
                 Gas = packet.Throttle,
                 Brake = packet.Brake,
                 Clutch = packet.Clutch,

@@ -24,6 +24,12 @@ public record TelemetryRecord
     /// </summary>
     public TireStats WheelSpeeds { get; init; }
 
+    /// <summary>Suspension travel per wheel, in metres when exposed by the game.</summary>
+    public TireStats? SuspensionTravel { get; init; }
+
+    /// <summary>Suspension velocity per wheel in metres per second when exposed by the game.</summary>
+    public TireStats? SuspensionVelocity { get; init; }
+
     public TimeSpan LapTime { get; init; }
     public float Distance { get; init; }
     public float MaxRpm { get; init; }
