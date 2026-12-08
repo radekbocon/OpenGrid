@@ -11,11 +11,6 @@ namespace OpenGrid.Services.Sound.Effects;
 public sealed class RoadVibrationEffect : BassShakerEffect
 {
     private const double ReferenceSuspensionVelocity = 1.5;
-    private const double MinimumSampleIntervalSeconds = 0.001;
-    private const double MaximumSampleIntervalSeconds = 0.1;
-
-    private TireStats? _lastTravel;
-    private DateTime _lastTimestamp;
 
     public RoadVibrationEffect(
         BassShakerInputSettings settings,
@@ -27,48 +22,19 @@ public sealed class RoadVibrationEffect : BassShakerEffect
 
     protected override double ResolveTarget(TelemetryRecord telemetry)
     {
-        var travel = telemetry.SuspensionTravel;
         var velocity = telemetry.SuspensionVelocity;
-        var intensity = velocity is { } suspensionVelocity
-            ? GetMaximumSelectedVelocity(suspensionVelocity)
-            : GetDerivedVelocity(telemetry.Timestamp, travel);
-
-        _lastTravel = travel;
-        _lastTimestamp = telemetry.Timestamp;
-
+        var intensity = GetMaximumSelectedVelocity(velocity);
+        
         return Normalize(intensity, ReferenceSuspensionVelocity);
     }
 
-    public override void Reset()
+    private double GetMaximumSelectedVelocity(TireStats? suspensionVelocity)
     {
-        base.Reset();
-        _lastTravel = null;
-        _lastTimestamp = default;
-    }
-
-    private double GetDerivedVelocity(DateTime timestamp, TireStats? travel)
-    {
-        if (travel is not { } currentTravel || _lastTravel is not { } previousTravel)
+        if (suspensionVelocity is not { } velocity)
         {
-            return 0;
+            return 0.0;
         }
-
-        var interval = (timestamp - _lastTimestamp).TotalSeconds;
-        if (interval < MinimumSampleIntervalSeconds || interval > MaximumSampleIntervalSeconds)
-        {
-            return 0;
-        }
-
-        var velocity = new TireStats(
-            (float)(Math.Abs(currentTravel.FrontLeft - previousTravel.FrontLeft) / interval),
-            (float)(Math.Abs(currentTravel.FrontRight - previousTravel.FrontRight) / interval),
-            (float)(Math.Abs(currentTravel.RearLeft - previousTravel.RearLeft) / interval),
-            (float)(Math.Abs(currentTravel.RearRight - previousTravel.RearRight) / interval));
-        return GetMaximumSelectedVelocity(velocity);
-    }
-
-    private double GetMaximumSelectedVelocity(TireStats velocity)
-    {
+        
         var maximum = 0.0;
         if (Mapping.Wheels.Includes(WheelSelection.FrontLeft))
             maximum = Math.Max(maximum, GetFiniteMagnitude(velocity.FrontLeft));
