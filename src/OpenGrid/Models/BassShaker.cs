@@ -128,6 +128,7 @@ public class BassShakerMapping
     // Translate these to the new all-channels/null and zero-based channel model.
     [JsonPropertyName("Channel")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    // ReSharper disable once UnusedMember.Global
     public int? LegacyChannel
     {
         get => null;

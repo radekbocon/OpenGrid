@@ -1,4 +1,5 @@
 using OpenGrid.Models;
+using OpenGrid.Services.Devices;
 using OpenGrid.Services.Sound;
 
 namespace OpenGrid.ViewModels;
@@ -6,10 +7,20 @@ namespace OpenGrid.ViewModels;
 public partial class BassShakerPresetsViewModel : PresetListViewModel<BassShakerPreset>
 {
     private readonly IBassShakerPresetService _presetService;
+    private readonly IBassShakerService _bassShakerService;
+    private readonly IReadOnlyList<SoundDevice> _connectedSoundDevices;
 
-    public BassShakerPresetsViewModel(IBassShakerPresetService presetService)
+    public BassShakerPresetsViewModel(
+        IBassShakerPresetService presetService,
+        IDeviceService deviceService,
+        IBassShakerService bassShakerService)
     {
         _presetService = presetService;
+        _bassShakerService = bassShakerService;
+        _connectedSoundDevices = deviceService.GetPersistedDevices()
+            .OfType<SoundDevice>()
+            .Where(static device => device.Status == DeviceConnectionStatus.Connected)
+            .ToList();
         InitializePresets();
     }
 
@@ -38,8 +49,45 @@ public partial class BassShakerPresetsViewModel : PresetListViewModel<BassShaker
 
     protected override object? CreateEditor(BassShakerPreset preset)
     {
-        return new BassShakerConfigurationViewModel(preset.Configuration, OnEditorChanged);
+        var targetDevices = _connectedSoundDevices
+            .Where(device => device.DefaultBassShakerPresetId == preset.Id ||
+                             device.BassShakerOverrides.Any(item => item.PresetId == preset.Id))
+            .ToList();
+        return new BassShakerConfigurationViewModel(
+            preset.Configuration,
+            OnEditorChanged,
+            settings => TestEffectAsync(targetDevices, settings, preset.Configuration.Volume),
+            targetDevices.Count > 0);
     }
+
+    private async Task TestEffectAsync(
+        IReadOnlyList<SoundDevice> targetDevices,
+        BassShakerInputSettings settings,
+        double masterVolume)
+    {
+        var channelIndexes = settings.Mappings
+            .Select(static mapping => mapping.ChannelIndex)
+            .Distinct()
+            .ToList();
+        double? frequency = settings.Frequency > 0 ? settings.Frequency : null;
+        double? durationMs = settings.Input == TelemetryInput.GearShift && settings.DurationMs > 0
+            ? settings.DurationMs
+            : null;
+        var volume = GetNormalizedVolume(masterVolume) * GetNormalizedVolume(settings.Volume);
+
+        foreach (var device in targetDevices)
+        {
+            await _bassShakerService.TestChannelsAsync(
+                device,
+                channelIndexes,
+                frequency,
+                durationMs,
+                volume);
+        }
+    }
+
+    private static double GetNormalizedVolume(double volume) =>
+        double.IsFinite(volume) ? Math.Clamp(volume, 0, 1) : 1;
 
     protected override PresetItemViewModel<BassShakerPreset> CreateItem(
         BassShakerPreset preset,

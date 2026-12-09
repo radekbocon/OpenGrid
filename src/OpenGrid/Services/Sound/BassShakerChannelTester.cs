@@ -7,12 +7,18 @@ namespace OpenGrid.Services.Sound;
 internal static class BassShakerChannelTester
 {
     private const int DefaultSampleRate = 48000;
-    private const int PulseDurationMs = 220;
+    private const int DefaultPulseDurationMs = 220;
     private const int FadeDurationMs = 20;
-    private const double PulseFrequency = 70;
-    private const double PulseAmplitude = 0.25;
+    private const double DefaultPulseFrequency = 45;
+    private const double DefaultTestVolume = 0.35;
+    private const double PulseAmplitude = 1.0;
 
-    public static async Task TestChannelAsync(string deviceId, int channelIndex)
+    public static async Task TestChannelsAsync(
+        string deviceId,
+        IReadOnlyCollection<int?> channelIndexes,
+        double? frequency = null,
+        double? durationMs = null,
+        double? volume = null)
     {
         SdlAudio.EnsureInitialized();
         var deviceInstance = BassShakerOutput.ResolveDeviceInstance(deviceId);
@@ -23,14 +29,29 @@ internal static class BassShakerChannelTester
         }
 
         var channelCount = Math.Max(deviceSpec.Channels, 1);
-        if ((uint)channelIndex >= (uint)channelCount)
+        var testAllChannels = channelIndexes.Contains(null);
+        var selectedChannels = channelIndexes
+            .Where(static channelIndex => channelIndex.HasValue)
+            .Select(static channelIndex => channelIndex!.Value)
+            .Where(channelIndex => (uint)channelIndex < (uint)channelCount)
+            .ToHashSet();
+        if (!testAllChannels && selectedChannels.Count == 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(channelIndex));
+            throw new ArgumentOutOfRangeException(nameof(channelIndexes));
         }
 
         var sampleRate = deviceSpec.Freq > 0 ? deviceSpec.Freq : DefaultSampleRate;
-        var pulseFrames = sampleRate * PulseDurationMs / 1000;
-        var fadeFrames = sampleRate * FadeDurationMs / 1000;
+        var pulseFrequency = frequency is > 0
+            ? Math.Clamp(frequency.Value, 20, 120)
+            : DefaultPulseFrequency;
+        var pulseDurationMs = durationMs is > 0
+            ? (int)Math.Round(Math.Clamp(durationMs.Value, 10, 1000))
+            : DefaultPulseDurationMs;
+        var pulseVolume = volume is { } configuredVolume && double.IsFinite(configuredVolume)
+            ? Math.Clamp(configuredVolume, 0, 1)
+            : DefaultTestVolume;
+        var pulseFrames = sampleRate * pulseDurationMs / 1000;
+        var fadeFrames = Math.Min(sampleRate * FadeDurationMs / 1000, pulseFrames / 2);
         long renderedFrames = 0;
         var callback = new SDL.AudioStreamCallback((_, stream, additionalAmount, _) =>
         {
@@ -52,9 +73,22 @@ internal static class BassShakerChannelTester
 
                 var envelope = Math.Min(1.0, pulseFrame / (double)fadeFrames);
                 envelope = Math.Min(envelope, (pulseFrames - pulseFrame) / (double)fadeFrames);
-                var phase = 2 * Math.PI * PulseFrequency * pulseFrame / sampleRate;
-                samples[frame * channelCount + channelIndex] =
-                    (float)(Math.Sin(phase) * PulseAmplitude * envelope);
+                var phase = 2 * Math.PI * pulseFrequency * pulseFrame / sampleRate;
+                var sample = (float)(Math.Sin(phase) * PulseAmplitude * pulseVolume * envelope);
+                if (testAllChannels)
+                {
+                    for (var channelIndex = 0; channelIndex < channelCount; channelIndex++)
+                    {
+                        samples[frame * channelCount + channelIndex] = sample;
+                    }
+                }
+                else
+                {
+                    foreach (var channelIndex in selectedChannels)
+                    {
+                        samples[frame * channelCount + channelIndex] = sample;
+                    }
+                }
             }
 
             SDL.PutAudioStreamData(
@@ -85,7 +119,7 @@ internal static class BassShakerChannelTester
                     $"Failed to start audio stream for '{deviceId}': {SDL.GetError()}");
             }
 
-            await Task.Delay(PulseDurationMs + 100);
+            await Task.Delay(pulseDurationMs + 100);
         }
         finally
         {

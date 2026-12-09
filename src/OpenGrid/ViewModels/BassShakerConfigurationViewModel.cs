@@ -8,6 +8,8 @@ namespace OpenGrid.ViewModels;
 public partial class BassShakerConfigurationViewModel : ViewModelBase
 {
     private readonly Action _onChanged;
+    private readonly Func<BassShakerInputSettings, Task>? _testEffect;
+    private readonly bool _canTest;
     private bool _isLoading;
 
     public BassShakerConfiguration Configuration { get; }
@@ -29,10 +31,16 @@ public partial class BassShakerConfigurationViewModel : ViewModelBase
     public bool HasBassShakerInputs => BassShakerInputs.Count > 0;
     public bool HasChannels => Channels.Count > 0;
 
-    public BassShakerConfigurationViewModel(BassShakerConfiguration configuration, Action onChanged)
+    public BassShakerConfigurationViewModel(
+        BassShakerConfiguration configuration,
+        Action onChanged,
+        Func<BassShakerInputSettings, Task>? testEffect = null,
+        bool canTest = false)
     {
         Configuration = configuration;
         _onChanged = onChanged;
+        _testEffect = testEffect;
+        _canTest = canTest;
         _isLoading = true;
 
         EnsureChannelDefinitions();
@@ -92,6 +100,8 @@ public partial class BassShakerConfigurationViewModel : ViewModelBase
         BassShakerInputs.Add(new BassShakerInputViewModel(
             settings,
             AvailableChannels,
+            _testEffect,
+            _canTest,
             OnBassShakerInputChanged,
             OnBassShakerInputRemoved));
     }

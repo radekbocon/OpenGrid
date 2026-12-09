@@ -111,7 +111,7 @@
                             Background="{DynamicResource MaterialTextFieldBoxBackgroundBrush}"
                             IsExpanded="{Binding IsExpanded, Mode=TwoWay}">
                             <Expander.Header>
-                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
                                     <TextBlock
                                         Grid.Column="0"
                                         VerticalAlignment="Center"
@@ -124,6 +124,16 @@
                                         IsChecked="{Binding IsEnabled}" />
                                     <Button
                                         Grid.Column="2"
+                                        MinWidth="72"
+                                        Padding="8,0"
+                                        VerticalAlignment="Center"
+                                        Command="{Binding TestCommand}"
+                                        Content="Test"
+                                        IsEnabled="{Binding CanTest}"
+                                        ToolTip.Tip="{Binding TestToolTip}"
+                                        Theme="{StaticResource MaterialOutlineButton}" />
+                                    <Button
+                                        Grid.Column="3"
                                         Width="24"
                                         Height="24"
                                         Padding="0"

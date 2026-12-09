@@ -12,6 +12,8 @@ public partial class BassShakerInputViewModel : ViewModelBase
     private readonly Action _onChanged;
     private readonly Action<BassShakerInputViewModel> _onRemove;
     private readonly ObservableCollection<BassShakerChannelOption> _availableChannels;
+    private readonly Func<BassShakerInputSettings, Task>? _testEffect;
+    private readonly bool _hasTestDevice;
     private bool _isLoading;
 
     public BassShakerInputSettings Settings { get; }
@@ -23,12 +25,22 @@ public partial class BassShakerInputViewModel : ViewModelBase
     public bool UsesDebounce => Input is TelemetryInput.GearShift;
     public bool UsesActivationThresholds => !UsesDuration;
     public bool HasMappings => Mappings.Count > 0;
+    public bool CanTest => _hasTestDevice && HasMappings && !IsTesting;
+    public string TestToolTip => !_hasTestDevice
+        ? "Assign this preset to a connected sound device to test it."
+        : HasMappings
+            ? "Test this effect on the preset's assigned device channels."
+            : "Add an output mapping before testing this effect.";
 
     [ObservableProperty]
     public partial bool IsEnabled { get; set; }
 
     [ObservableProperty]
     public partial bool IsExpanded { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanTest))]
+    public partial bool IsTesting { get; set; }
 
     [ObservableProperty]
     public partial double Volume { get; set; }
@@ -53,11 +65,15 @@ public partial class BassShakerInputViewModel : ViewModelBase
     public BassShakerInputViewModel(
         BassShakerInputSettings settings,
         ObservableCollection<BassShakerChannelOption> availableChannels,
+        Func<BassShakerInputSettings, Task>? testEffect,
+        bool hasTestDevice,
         Action onChanged,
         Action<BassShakerInputViewModel> onRemove)
     {
         Settings = settings;
         _availableChannels = availableChannels;
+        _testEffect = testEffect;
+        _hasTestDevice = hasTestDevice;
         _onChanged = onChanged;
         _onRemove = onRemove;
         _isLoading = true;
@@ -140,6 +156,8 @@ public partial class BassShakerInputViewModel : ViewModelBase
         Settings.Mappings.Add(mapping);
         AddMappingViewModel(mapping);
         OnPropertyChanged(nameof(HasMappings));
+        OnPropertyChanged(nameof(CanTest));
+        OnPropertyChanged(nameof(TestToolTip));
         _onChanged();
     }
 
@@ -158,7 +176,28 @@ public partial class BassShakerInputViewModel : ViewModelBase
         Settings.Mappings.Remove(mappingViewModel.Mapping);
         Mappings.Remove(mappingViewModel);
         OnPropertyChanged(nameof(HasMappings));
+        OnPropertyChanged(nameof(CanTest));
+        OnPropertyChanged(nameof(TestToolTip));
         _onChanged();
+    }
+
+    [RelayCommand]
+    private async Task TestAsync()
+    {
+        if (!CanTest || _testEffect is null)
+        {
+            return;
+        }
+
+        IsTesting = true;
+        try
+        {
+            await _testEffect(Settings);
+        }
+        finally
+        {
+            IsTesting = false;
+        }
     }
 
     [RelayCommand]
