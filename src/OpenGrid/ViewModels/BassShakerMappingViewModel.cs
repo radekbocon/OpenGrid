@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OpenGrid.Models;
@@ -10,13 +11,13 @@ public partial class BassShakerMappingViewModel : ViewModelBase
     private readonly Action<BassShakerMappingViewModel> _onRemove;
     private bool _isLoading;
 
-    public static IReadOnlyList<BassShakerChannel> AvailableChannels { get; } = Enum.GetValues<BassShakerChannel>();
+    public ObservableCollection<BassShakerChannelOption> AvailableChannels { get; }
 
     public BassShakerMapping Mapping { get; }
     public bool UsesWheelSelection { get; }
 
     [ObservableProperty]
-    public partial BassShakerChannel Channel { get; set; }
+    public partial BassShakerChannelOption? SelectedChannelOption { get; set; }
 
     [ObservableProperty]
     public partial bool IsFrontLeftSelected { get; set; }
@@ -33,16 +34,18 @@ public partial class BassShakerMappingViewModel : ViewModelBase
     public BassShakerMappingViewModel(
         BassShakerMapping mapping,
         bool usesWheelSelection,
+        ObservableCollection<BassShakerChannelOption> availableChannels,
         Action onChanged,
         Action<BassShakerMappingViewModel> onRemove)
     {
         Mapping = mapping;
         UsesWheelSelection = usesWheelSelection;
+        AvailableChannels = availableChannels;
         _onChanged = onChanged;
         _onRemove = onRemove;
 
         _isLoading = true;
-        Channel = mapping.Channel;
+        SelectedChannelOption = availableChannels.FirstOrDefault(option => option.ChannelIndex == mapping.ChannelIndex);
         IsFrontLeftSelected = mapping.Wheels.Includes(WheelSelection.FrontLeft);
         IsFrontRightSelected = mapping.Wheels.Includes(WheelSelection.FrontRight);
         IsRearLeftSelected = mapping.Wheels.Includes(WheelSelection.RearLeft);
@@ -50,9 +53,29 @@ public partial class BassShakerMappingViewModel : ViewModelBase
         _isLoading = false;
     }
 
-    partial void OnChannelChanged(BassShakerChannel value)
+    public void RefreshSelectedChannelOption()
     {
-        Mapping.Channel = value;
+        _isLoading = true;
+        try
+        {
+            SelectedChannelOption = null;
+            SelectedChannelOption = AvailableChannels.FirstOrDefault(
+                option => option.ChannelIndex == Mapping.ChannelIndex);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    partial void OnSelectedChannelOptionChanged(BassShakerChannelOption? value)
+    {
+        if (value is null)
+        {
+            return;
+        }
+
+        Mapping.ChannelIndex = value.ChannelIndex;
         NotifyChanged();
     }
 

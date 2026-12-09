@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace OpenGrid.Models;
 
 public enum TelemetryInput
@@ -8,13 +10,6 @@ public enum TelemetryInput
     WheelLock,
     GearShift,
     RoadVibration,
-}
-
-public enum BassShakerChannel
-{
-    All,
-    Left,
-    Right,
 }
 
 [Flags]
@@ -30,9 +25,19 @@ public enum WheelSelection
 
 public class BassShakerConfiguration
 {
+    private List<string> _channels = ["Channel 1", "Channel 2"];
     private List<BassShakerInputSettings> _inputs = [];
 
     public double Volume { get; set; } = 1.0;
+
+    /// <summary>
+    /// Preset channel names. Their order maps to the target device's output channels.
+    /// </summary>
+    public List<string> Channels
+    {
+        get => _channels;
+        set => _channels = value ?? [];
+    }
 
     public List<BassShakerInputSettings> Inputs
     {
@@ -45,6 +50,7 @@ public class BassShakerConfiguration
         return new BassShakerConfiguration
         {
             Volume = Volume,
+            Channels = Channels.ToList(),
             Inputs = Inputs
                 .Where(static input => input is not null)
                 .Select(static input => new BassShakerInputSettings
@@ -61,7 +67,7 @@ public class BassShakerConfiguration
                         .Where(static mapping => mapping is not null)
                         .Select(static mapping => new BassShakerMapping
                         {
-                            Channel = mapping.Channel,
+                            ChannelIndex = mapping.ChannelIndex,
                             Wheels = mapping.Wheels,
                         })
                         .ToList(),
@@ -112,7 +118,27 @@ public class BassShakerInputSettings
 
 public class BassShakerMapping
 {
-    public BassShakerChannel Channel { get; set; } = BassShakerChannel.All;
+    /// <summary>
+    /// Zero-based index into the owning preset's channels. Null routes the effect
+    /// to every output channel on the assigned device.
+    /// </summary>
+    public int? ChannelIndex { get; set; }
+
+    // Older presets stored All, Left, and Right as enum values 0, 1, and 2.
+    // Translate these to the new all-channels/null and zero-based channel model.
+    [JsonPropertyName("Channel")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? LegacyChannel
+    {
+        get => null;
+        set => ChannelIndex = value switch
+        {
+            1 => 0,
+            2 => 1,
+            _ => null,
+        };
+    }
+
     public WheelSelection Wheels { get; set; } = WheelSelection.All;
 }
 

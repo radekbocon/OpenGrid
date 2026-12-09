@@ -10,10 +10,24 @@ public partial class SoundDeviceItemViewModel : DeviceItemViewModel
 {
     private readonly IBassShakerService _bassShakerService;
     private readonly IBassShakerPresetService _presetService;
+    private string? _channelCountWarning;
 
     public override MaterialIconKind IconKind => MaterialIconKind.VolumeHigh;
 
     public DevicePresetSettingsViewModel PresetSettings { get; }
+    public string? ChannelCountWarning
+    {
+        get => _channelCountWarning;
+        private set
+        {
+            if (SetProperty(ref _channelCountWarning, value))
+            {
+                OnPropertyChanged(nameof(HasChannelCountMismatch));
+            }
+        }
+    }
+
+    public bool HasChannelCountMismatch => !string.IsNullOrEmpty(ChannelCountWarning);
 
     public SoundDeviceItemViewModel(
         IDeviceService deviceService,
@@ -39,6 +53,7 @@ public partial class SoundDeviceItemViewModel : DeviceItemViewModel
         if (device is not SoundDevice soundDevice)
         {
             PresetSettings.Initialize([], null, []);
+            ChannelCountWarning = null;
             return;
         }
 
@@ -47,7 +62,35 @@ public partial class SoundDeviceItemViewModel : DeviceItemViewModel
             soundDevice.DefaultBassShakerPresetId,
             soundDevice.BassShakerOverrides);
 
+        UpdateChannelCountWarning();
         ConfigureBassShaker();
+    }
+
+    private void UpdateChannelCountWarning()
+    {
+        if (Device is not SoundDevice soundDevice)
+        {
+            ChannelCountWarning = null;
+            return;
+        }
+
+        var assignedPresetIds = PresetSettings.Overrides
+            .Select(static item => item.Model.PresetId)
+            .Append(PresetSettings.SelectedPresetId)
+            .Where(static id => !string.IsNullOrWhiteSpace(id))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        var mismatchedPresets = assignedPresetIds
+            .Select(_presetService.GetById)
+            .Where(preset => preset is not null &&
+                             preset.Configuration.Channels.Count != soundDevice.ChannelCount)
+            .Select(static preset => $"{preset!.Name} ({preset.Configuration.Channels.Count})")
+            .ToList();
+
+        ChannelCountWarning = mismatchedPresets.Count == 0
+            ? null
+            : $"Assigned preset channel count does not match this device's {soundDevice.ChannelCount} output channels. " +
+              $"Mismatched presets: {string.Join(", ", mismatchedPresets)}. Channels map by index.";
     }
 
     private void AddOverride(PresetOverride presetOverride)
@@ -77,6 +120,7 @@ public partial class SoundDeviceItemViewModel : DeviceItemViewModel
 
         soundDevice.DefaultBassShakerPresetId = PresetSettings.SelectedPresetId;
         DeviceService.SaveDevice(soundDevice);
+        UpdateChannelCountWarning();
         ConfigureBassShaker();
     }
 

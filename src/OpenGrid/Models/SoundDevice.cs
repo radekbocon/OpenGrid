@@ -6,6 +6,7 @@ public class SoundDevice : IDevice
     public DeviceType DeviceType { get; init; } = DeviceType.Sound;
     public required string Name { get; init; }
     public string? Description { get; set; }
+    public int ChannelCount { get; set; } = 2;
     public bool IsEnabled { get; set; }
     public DateTime LastModified { get; set; }
     public DeviceConnectionStatus Status { get; set; }

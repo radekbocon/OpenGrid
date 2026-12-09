@@ -30,9 +30,10 @@ public partial class BassShakerPresetsViewModel : PresetListViewModel<BassShaker
 
     protected override string GetPresetSummary(BassShakerPreset preset)
     {
-        return preset.Configuration.Inputs.Count == 1
-            ? "1 effect"
-            : $"{preset.Configuration.Inputs.Count} effects";
+        var effects = preset.Configuration.Inputs.Count;
+        var effectSummary = $"{effects} {(effects == 1 ? "effect" : "effects")}";
+        var channels = preset.Configuration.Channels.Count;
+        return $"{effectSummary} · {channels} {(channels == 1 ? "channel" : "channels")}";
     }
 
     protected override object? CreateEditor(BassShakerPreset preset)

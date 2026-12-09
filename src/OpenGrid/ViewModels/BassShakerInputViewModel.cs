@@ -11,6 +11,7 @@ public partial class BassShakerInputViewModel : ViewModelBase
 {
     private readonly Action _onChanged;
     private readonly Action<BassShakerInputViewModel> _onRemove;
+    private readonly ObservableCollection<BassShakerChannelOption> _availableChannels;
     private bool _isLoading;
 
     public BassShakerInputSettings Settings { get; }
@@ -49,9 +50,14 @@ public partial class BassShakerInputViewModel : ViewModelBase
 
     public static string GetDisplayName(TelemetryInput input) => input.GetDisplayName();
 
-    public BassShakerInputViewModel(BassShakerInputSettings settings, Action onChanged, Action<BassShakerInputViewModel> onRemove)
+    public BassShakerInputViewModel(
+        BassShakerInputSettings settings,
+        ObservableCollection<BassShakerChannelOption> availableChannels,
+        Action onChanged,
+        Action<BassShakerInputViewModel> onRemove)
     {
         Settings = settings;
+        _availableChannels = availableChannels;
         _onChanged = onChanged;
         _onRemove = onRemove;
         _isLoading = true;
@@ -127,7 +133,10 @@ public partial class BassShakerInputViewModel : ViewModelBase
     [RelayCommand]
     private void AddMapping()
     {
-        var mapping = new BassShakerMapping();
+        var mapping = new BassShakerMapping
+        {
+            ChannelIndex = _availableChannels.FirstOrDefault(static option => option.ChannelIndex.HasValue)?.ChannelIndex,
+        };
         Settings.Mappings.Add(mapping);
         AddMappingViewModel(mapping);
         OnPropertyChanged(nameof(HasMappings));
@@ -136,7 +145,12 @@ public partial class BassShakerInputViewModel : ViewModelBase
 
     private void AddMappingViewModel(BassShakerMapping mapping)
     {
-        Mappings.Add(new BassShakerMappingViewModel(mapping, UsesWheelSelection, _onChanged, OnMappingRemoved));
+        Mappings.Add(new BassShakerMappingViewModel(
+            mapping,
+            UsesWheelSelection,
+            _availableChannels,
+            _onChanged,
+            OnMappingRemoved));
     }
 
     private void OnMappingRemoved(BassShakerMappingViewModel mappingViewModel)
