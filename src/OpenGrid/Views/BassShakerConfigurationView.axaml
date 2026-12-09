@@ -38,6 +38,67 @@
             </Grid>
         </Grid>
 
+        <!--  Preset output channels  -->
+        <StackPanel Spacing="8">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <StackPanel Spacing="2">
+                    <TextBlock Classes="Subtitle1" Text="Output Channels" />
+                    <TextBlock
+                        Classes="Body2"
+                        Opacity="0.6"
+                        Text="Channels map to device outputs in the order listed." />
+                </StackPanel>
+                <Button
+                    Grid.Column="1"
+                    Padding="12,4"
+                    VerticalAlignment="Center"
+                    Command="{Binding AddChannelCommand}"
+                    Content="Add Channel"
+                    Theme="{StaticResource MaterialOutlineButton}" />
+            </Grid>
+
+            <ItemsControl ItemsSource="{Binding Channels}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="viewModels:BassShakerPresetChannelViewModel">
+                        <Border
+                            Margin="0,2"
+                            Padding="8"
+                            Background="{DynamicResource MaterialTextFieldBoxBackgroundBrush}"
+                            CornerRadius="4">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                <TextBlock
+                                    VerticalAlignment="Center"
+                                    Classes="Body2"
+                                    Opacity="0.6"
+                                    Text="{Binding ChannelNumber}" />
+                                <TextBox
+                                    Grid.Column="1"
+                                    Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                    Theme="{StaticResource MaterialFilledTextBox}" />
+                                <Button
+                                    Grid.Column="2"
+                                    Width="24"
+                                    Height="24"
+                                    Padding="0"
+                                    VerticalAlignment="Center"
+                                    Classes="Flat"
+                                    Command="{Binding RemoveCommand}"
+                                    ToolTip.Tip="Remove Channel">
+                                    <avalonia:MaterialIcon IconSize="16" Kind="Trash" />
+                                </Button>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock
+                Classes="Body2"
+                IsVisible="{Binding !HasChannels}"
+                Opacity="0.5"
+                Text="No output channels configured. Add channels to assign effects to specific outputs." />
+        </StackPanel>
+
         <Rectangle Height="1" Fill="{DynamicResource MaterialDividerBrush}" />
 
         <!--  Configured telemetry inputs  -->
@@ -50,7 +111,7 @@
                             Background="{DynamicResource MaterialTextFieldBoxBackgroundBrush}"
                             IsExpanded="{Binding IsExpanded, Mode=TwoWay}">
                             <Expander.Header>
-                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
                                     <TextBlock
                                         Grid.Column="0"
                                         VerticalAlignment="Center"
@@ -61,8 +122,21 @@
                                         Grid.Column="1"
                                         VerticalAlignment="Center"
                                         IsChecked="{Binding IsEnabled}" />
-                                    <Button
+                                    <Border
                                         Grid.Column="2"
+                                        Background="Transparent"
+                                        ToolTip.Tip="{Binding TestToolTip}">
+                                        <Button
+                                            MinWidth="72"
+                                            Padding="8,0"
+                                            VerticalAlignment="Center"
+                                            Command="{Binding TestCommand}"
+                                            Content="Test"
+                                            IsEnabled="{Binding CanTest}"
+                                            Theme="{StaticResource MaterialOutlineButton}" />
+                                    </Border>
+                                    <Button
+                                        Grid.Column="3"
                                         Width="24"
                                         Height="24"
                                         Padding="0"
@@ -90,7 +164,7 @@
                                             VerticalAlignment="Center"
                                             Classes="Body2"
                                             Opacity="0.5"
-                                            Text="Map output channels to the tires that drive them."
+                                            Text="Assign effects to preset channels, which map to device outputs in order."
                                             TextWrapping="Wrap" />
                                         <Button
                                             Grid.Column="2"
@@ -112,10 +186,16 @@
                                                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
                                                         <ComboBox
                                                             Grid.Column="0"
-                                                            MinWidth="120"
+                                                            MinWidth="160"
                                                             VerticalAlignment="Center"
-                                                            ItemsSource="{x:Static viewModels:BassShakerMappingViewModel.AvailableChannels}"
-                                                            SelectedItem="{Binding Channel}" />
+                                                            ItemsSource="{Binding AvailableChannels}"
+                                                            SelectedItem="{Binding SelectedChannelOption}">
+                                                            <ComboBox.ItemTemplate>
+                                                                <DataTemplate x:DataType="viewModels:BassShakerChannelOption">
+                                                                    <TextBlock Text="{Binding DisplayName}" />
+                                                                </DataTemplate>
+                                                            </ComboBox.ItemTemplate>
+                                                        </ComboBox>
                                                         <StackPanel
                                                             Grid.Column="1"
                                                             VerticalAlignment="Center"

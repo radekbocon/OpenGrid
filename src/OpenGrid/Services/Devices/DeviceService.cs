@@ -55,9 +55,14 @@ public sealed class DeviceService : IDeviceService
                         : DeviceConnectionStatus.Disconnected;
                     break;
                 case SoundDevice soundDevice:
-                    soundDevice.Status = soundDevices.Any(x => x.Id == device.Id)
+                    var soundDeviceInfo = soundDevices.FirstOrDefault(x => x.Id == device.Id);
+                    soundDevice.Status = soundDeviceInfo is not null
                         ? DeviceConnectionStatus.Connected
                         : DeviceConnectionStatus.Disconnected;
+                    if (soundDeviceInfo is not null)
+                    {
+                        soundDevice.ChannelCount = soundDeviceInfo.ChannelCount;
+                    }
                     break;
             }
         }
@@ -107,6 +112,7 @@ public sealed class DeviceService : IDeviceService
                 DeviceType = DeviceType.Sound,
                 Name = soundDevice.Name,
                 Description = soundDevice.Description,
+                ChannelCount = soundDevice.ChannelCount,
                 IsEnabled = true,
             };
             newDevices.Add(device);

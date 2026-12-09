@@ -20,6 +20,7 @@ public class SoundDeviceSerializer : IDeviceSerializer
                 DeviceType = dto.DeviceType,
                 Name = dto.Name,
                 Description = dto.Description,
+                ChannelCount = dto.ChannelCount,
                 IsEnabled = dto.IsEnabled,
                 LastModified = dto.LastModified,
                 DefaultBassShakerPresetId = dto.DefaultBassShakerPresetId,
@@ -41,6 +42,7 @@ public class SoundDeviceSerializer : IDeviceSerializer
             DeviceType = device.DeviceType,
             Name = device.Name,
             Description = device.Description,
+            ChannelCount = soundDevice?.ChannelCount ?? 2,
             IsEnabled = device.IsEnabled,
             LastModified = device.LastModified,
             DefaultBassShakerPresetId = soundDevice?.DefaultBassShakerPresetId,
@@ -57,6 +59,7 @@ public class SoundDeviceSerializer : IDeviceSerializer
         public required DeviceType DeviceType { get; init; }
         public required string Name { get; init; }
         public string? Description { get; init; }
+        public int ChannelCount { get; init; } = 2;
         public required bool IsEnabled { get; init; }
         public DateTime LastModified { get; init; }
         public string? DefaultBassShakerPresetId { get; init; }
