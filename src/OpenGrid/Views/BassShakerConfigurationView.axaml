@@ -122,16 +122,19 @@
                                         Grid.Column="1"
                                         VerticalAlignment="Center"
                                         IsChecked="{Binding IsEnabled}" />
-                                    <Button
+                                    <Border
                                         Grid.Column="2"
-                                        MinWidth="72"
-                                        Padding="8,0"
-                                        VerticalAlignment="Center"
-                                        Command="{Binding TestCommand}"
-                                        Content="Test"
-                                        IsEnabled="{Binding CanTest}"
-                                        ToolTip.Tip="{Binding TestToolTip}"
-                                        Theme="{StaticResource MaterialOutlineButton}" />
+                                        Background="Transparent"
+                                        ToolTip.Tip="{Binding TestToolTip}">
+                                        <Button
+                                            MinWidth="72"
+                                            Padding="8,0"
+                                            VerticalAlignment="Center"
+                                            Command="{Binding TestCommand}"
+                                            Content="Test"
+                                            IsEnabled="{Binding CanTest}"
+                                            Theme="{StaticResource MaterialOutlineButton}" />
+                                    </Border>
                                     <Button
                                         Grid.Column="3"
                                         Width="24"
