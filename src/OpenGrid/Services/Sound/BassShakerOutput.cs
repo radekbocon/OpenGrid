@@ -129,7 +129,7 @@ internal sealed class BassShakerOutput : IDisposable
         SDL.PutAudioStreamData(stream, MemoryMarshal.Cast<float, byte>(buffer.AsSpan(0, sampleCount)), sampleCount * sizeof(float));
     }
 
-    private static uint ResolveDeviceInstance(string deviceId)
+    internal static uint ResolveDeviceInstance(string deviceId)
     {
         var deviceIds = SDL.GetAudioPlaybackDevices(out var count) ?? [];
         foreach (var id in deviceIds)

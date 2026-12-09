@@ -110,6 +110,40 @@
                     IsChecked="{Binding IsEnabled}" />
             </Grid>
 
+            <!--  Output channel tester  -->
+            <StackPanel Spacing="8">
+                <TextBlock Classes="Subtitle1" Text="Output Channel Tester" />
+                <TextBlock
+                    Classes="Body2"
+                    Opacity="0.6"
+                    Text="Send a short pulse to an output to verify the channel." />
+                <ItemsControl ItemsSource="{Binding OutputChannels}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="viewModels:SoundDeviceOutputChannelViewModel">
+                            <Border
+                                Margin="0,2"
+                                Padding="8"
+                                Background="{DynamicResource MaterialTextFieldBoxBackgroundBrush}"
+                                CornerRadius="4">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <TextBlock
+                                        VerticalAlignment="Center"
+                                        Classes="Body1"
+                                        Text="{Binding Label}" />
+                                    <Button
+                                        Grid.Column="1"
+                                        MinWidth="84"
+                                        Command="{Binding TestCommand}"
+                                        Content="Test"
+                                        IsEnabled="{Binding !IsTesting}"
+                                        Theme="{StaticResource MaterialOutlineButton}" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
             <!--  Default preset and game/car overrides  -->
             <controls:DevicePresetSettingsView DataContext="{Binding PresetSettings}" />
 

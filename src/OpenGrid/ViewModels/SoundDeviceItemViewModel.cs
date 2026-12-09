@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Material.Icons;
 using OpenGrid.Models;
 using OpenGrid.Services;
@@ -15,6 +16,7 @@ public partial class SoundDeviceItemViewModel : DeviceItemViewModel
     public override MaterialIconKind IconKind => MaterialIconKind.VolumeHigh;
 
     public DevicePresetSettingsViewModel PresetSettings { get; }
+    public ObservableCollection<SoundDeviceOutputChannelViewModel> OutputChannels { get; } = [];
     public string? ChannelCountWarning
     {
         get => _channelCountWarning;
@@ -52,9 +54,18 @@ public partial class SoundDeviceItemViewModel : DeviceItemViewModel
     {
         if (device is not SoundDevice soundDevice)
         {
+            OutputChannels.Clear();
             PresetSettings.Initialize([], null, []);
             ChannelCountWarning = null;
             return;
+        }
+
+        OutputChannels.Clear();
+        for (var channelIndex = 0; channelIndex < soundDevice.ChannelCount; channelIndex++)
+        {
+            OutputChannels.Add(new SoundDeviceOutputChannelViewModel(
+                channelIndex,
+                index => _bassShakerService.TestChannelAsync(soundDevice, index)));
         }
 
         PresetSettings.Initialize(
