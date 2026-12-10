@@ -112,11 +112,11 @@
 
             <!--  Output channel tester  -->
             <StackPanel Spacing="8">
-                <TextBlock Classes="Subtitle1" Text="Output Channel Tester" />
+                <TextBlock Classes="Subtitle1" Text="Channel Tester" />
                 <TextBlock
                     Classes="Body2"
                     Opacity="0.6"
-                    Text="Send a short pulse to an output to verify the channel." />
+                    Text="Send a short pulse to a selected channel." />
                 <ItemsControl ItemsSource="{Binding OutputChannels}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="viewModels:SoundDeviceOutputChannelViewModel">

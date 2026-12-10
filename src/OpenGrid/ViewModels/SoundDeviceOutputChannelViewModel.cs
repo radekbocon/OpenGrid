@@ -8,7 +8,7 @@ public partial class SoundDeviceOutputChannelViewModel : ViewModelBase
     private readonly Func<int, Task> _testChannel;
 
     public int Index { get; }
-    public string Label => $"Output {Index + 1}";
+    public string Label => $"Channel {Index + 1}";
 
     [ObservableProperty]
     public partial bool IsTesting { get; set; }
