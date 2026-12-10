@@ -279,7 +279,7 @@
                                         <Slider
                                             Grid.Column="0"
                                             Maximum="120"
-                                            Minimum="20"
+                                            Minimum="10"
                                             Value="{Binding Frequency}" />
                                         <TextBlock
                                             Grid.Column="1"
