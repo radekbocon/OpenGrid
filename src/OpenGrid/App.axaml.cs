@@ -46,6 +46,7 @@ public class App : Application
                 DataContext = mainVewModel
             };
             desktop.MainWindow = mainWindow;
+            desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
             Program.ActivateWindowRequested = () => ShowMainWindow(desktop);
             Launcher.Initialize(TopLevel.GetTopLevel(mainWindow)!.Launcher);
 
@@ -238,6 +239,10 @@ public class App : Application
         {
             e.Cancel = true;
             mainWindow.Hide();
+        }
+        else
+        {
+            _trayIcon?.Dispose();
         }
     }
 
