@@ -6,50 +6,33 @@
     xmlns:vm="using:OpenGrid.ViewModels"
     x:DataType="vm:StaticLedEffectViewModel">
 
-    <StackPanel Spacing="10">
+    <StackPanel Spacing="8">
         <TextBlock
             Classes="Body2"
             Opacity="0.6"
             Text="{Binding EffectName, StringFormat='Shows a static LED frame while {0} is active. Black turns an LED off.'}"
             TextWrapping="Wrap" />
 
-        <Grid ColumnDefinitions="110,*" ColumnSpacing="12">
-            <TextBlock
-                Grid.Column="0"
-                VerticalAlignment="Center"
-                Classes="Body2"
-                Opacity="0.6"
-                Text="Frame" />
-            <controls:LedControl Grid.Column="1" Leds="{Binding Leds}" />
-        </Grid>
+        <controls:LedControl Leds="{Binding Leds}" />
 
-        <Grid ColumnDefinitions="110,*" ColumnSpacing="12">
+        <StackPanel
+            VerticalAlignment="Center"
+            Orientation="Horizontal"
+            Spacing="8">
+            <CheckBox
+                VerticalAlignment="Center"
+                Content="Flash while active"
+                IsChecked="{Binding Flicker}" />
             <TextBlock
-                Grid.Column="0"
                 VerticalAlignment="Center"
                 Classes="Body2"
                 Opacity="0.6"
-                Text="Flash" />
-            <StackPanel
-                Grid.Column="1"
+                Text="Flash time (ms)" />
+            <TextBox
+                Width="72"
                 VerticalAlignment="Center"
-                Orientation="Horizontal"
-                Spacing="12">
-                <CheckBox
-                    VerticalAlignment="Center"
-                    Content="Flash while active"
-                    IsChecked="{Binding Flicker}" />
-                <TextBlock
-                    VerticalAlignment="Center"
-                    Classes="Body2"
-                    Opacity="0.6"
-                    Text="Flash time (ms)" />
-                <TextBox
-                    Width="72"
-                    VerticalAlignment="Center"
-                    Text="{Binding FlickerTimeText, UpdateSourceTrigger=PropertyChanged}"
-                    ToolTip.Tip="Whole number between 10 and 5000 ms" />
-            </StackPanel>
-        </Grid>
+                Text="{Binding FlickerTimeText, UpdateSourceTrigger=PropertyChanged}"
+                ToolTip.Tip="Whole number between 10 and 5000 ms" />
+        </StackPanel>
     </StackPanel>
 </UserControl>
