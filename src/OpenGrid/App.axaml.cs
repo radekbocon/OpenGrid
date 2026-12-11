@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform;
+using Avalonia.Threading;
 using OpenGrid.Models;
 using OpenGrid.ViewModels;
 using OpenGrid.Views;
@@ -75,6 +76,8 @@ public class App : Application
     private void SetupTrayIcon(IClassicDesktopStyleApplicationLifetime desktop)
     {
         var sessionRepository = Program.ServiceProvider.GetRequiredService<SessionRepository>();
+        var steamGameManager = Program.ServiceProvider.GetRequiredService<SteamGameManager>();
+        var telemetryService = Program.ServiceProvider.GetRequiredService<ITelemetryService>();
         
         using var iconStream = AssetLoader.Open(new Uri("avares://OpenGrid/Assets/icon.png"));
         _trayIcon = new TrayIcon
@@ -83,6 +86,63 @@ public class App : Application
             ToolTipText = "OpenGrid",
             Menu = [],
         };
+
+        var gameItems = new Dictionary<int, TrayGameMenuItem>();
+        var gameMenuItems = new List<NativeMenuItem>();
+
+        foreach (var game in steamGameManager.GetInstalledGames().OrderBy(x => x.SteamGame.Name))
+        {
+            var menuItem = new NativeMenuItem();
+            var entry = new TrayGameMenuItem(game, menuItem)
+            {
+                IsRunning = steamGameManager.IsRunning(game)
+            };
+            gameItems[game.SteamGame.AppId] = entry;
+            menuItem.Click += (_, _) =>
+                RunGameMenuActionAsync(entry, steamGameManager, RefreshGameMenuItems).FireAndForgetSafe();
+            gameMenuItems.Add(menuItem);
+        }
+
+        void RefreshGameMenuItems()
+        {
+            if (!Dispatcher.UIThread.CheckAccess())
+            {
+                Dispatcher.UIThread.Post(RefreshGameMenuItems);
+                return;
+            }
+
+            var currentGameAppId = telemetryService.CurrentGame?.AppId;
+            var isConnecting = telemetryService.ConnectionStatus == TelemetryConnectionStatus.Connecting;
+            var isGameActionRunning = gameItems.Values.Any(x => x.IsBusy);
+            foreach (var (appId, entry) in gameItems)
+            {
+                var isConnectedToGame = currentGameAppId == appId
+                                        && telemetryService.ConnectionStatus == TelemetryConnectionStatus.Connected;
+                entry.MenuItem.Header = entry.Game.SteamGame.Name;
+                entry.MenuItem.IsEnabled = !isGameActionRunning
+                                            && !isConnecting
+                                            && !isConnectedToGame;
+            }
+        }
+
+        steamGameManager.GameStarted += (_, game) => Dispatcher.UIThread.Post(() =>
+        {
+            if (gameItems.TryGetValue(game.SteamGame.AppId, out var entry))
+            {
+                entry.IsRunning = true;
+                RefreshGameMenuItems();
+            }
+        });
+        steamGameManager.GameStopped += (_, game) => Dispatcher.UIThread.Post(() =>
+        {
+            if (gameItems.TryGetValue(game.SteamGame.AppId, out var entry))
+            {
+                entry.IsRunning = false;
+                RefreshGameMenuItems();
+            }
+        });
+        telemetryService.TelemetryStatusChanged += (_, _) => Dispatcher.UIThread.Post(RefreshGameMenuItems);
+        RefreshGameMenuItems();
 
         var showItem = new NativeMenuItem("Show OpenGrid");
         showItem.Click += (_, _) => ShowMainWindow(desktop);
@@ -113,6 +173,14 @@ public class App : Application
             });
         };
 
+        foreach (var menuItem in gameMenuItems)
+        {
+            _trayIcon.Menu.Items.Add(menuItem);
+        }
+        if (gameMenuItems.Count > 0)
+        {
+            _trayIcon.Menu.Items.Add(new NativeMenuItemSeparator());
+        }
         _trayIcon.Menu.Items.Add(startRecordingItem);
         _trayIcon.Menu.Items.Add(stopRecordingItem);
         _trayIcon.Menu.Items.Add(new NativeMenuItemSeparator());
@@ -125,6 +193,43 @@ public class App : Application
         {
             TrayIcon.SetIcons(this, [_trayIcon]);
         }
+
+        async Task RunGameMenuActionAsync(
+            TrayGameMenuItem entry,
+            SteamGameManager gameManager,
+            Action refreshMenu)
+        {
+            entry.IsBusy = true;
+            refreshMenu();
+            try
+            {
+                if (entry.IsRunning)
+                {
+                    await gameManager.ConnectAsync(entry.Game);
+                }
+                else
+                {
+                    await gameManager.LaunchAndConnectAsync(entry.Game);
+                }
+            }
+            finally
+            {
+                Dispatcher.UIThread.Post(() =>
+                {
+                    entry.IsBusy = false;
+                    entry.IsRunning = gameManager.IsRunning(entry.Game);
+                    refreshMenu();
+                });
+            }
+        }
+    }
+
+    private sealed class TrayGameMenuItem(SteamGameProcess game, NativeMenuItem menuItem)
+    {
+        public SteamGameProcess Game { get; } = game;
+        public NativeMenuItem MenuItem { get; } = menuItem;
+        public bool IsRunning { get; set; }
+        public bool IsBusy { get; set; }
     }
 
     private void MainWindowOnClosing(object? sender, WindowClosingEventArgs e)

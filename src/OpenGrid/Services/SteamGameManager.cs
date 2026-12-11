@@ -82,6 +82,24 @@ public class SteamGameManager
             UseShellExecute = true
         });
     }
+
+    public Task<bool> ConnectAsync(SteamGameProcess game)
+    {
+        return _telemetryService.ConnectAsync(game.SteamGame);
+    }
+
+    public async Task<bool> LaunchAndConnectAsync(SteamGameProcess game)
+    {
+        LaunchGame(game);
+
+        var timeoutAt = DateTime.UtcNow.AddSeconds(30);
+        while (!IsRunning(game) && DateTime.UtcNow < timeoutAt)
+        {
+            await Task.Delay(1000);
+        }
+
+        return IsRunning(game) && await ConnectAsync(game);
+    }
     
     private async Task<bool> OnGameStartedAsync(SteamGameProcess? game)
     {
