@@ -10,7 +10,6 @@ public partial class LedPresetsViewModel : PresetListViewModel<LedPreset>
     public LedPresetsViewModel(ILedPresetService presetService)
     {
         _presetService = presetService;
-        InitializePresets();
     }
 
     protected override IReadOnlyList<LedPreset> GetPresets() => _presetService.GetAll();

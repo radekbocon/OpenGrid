@@ -4,11 +4,13 @@ using OpenGrid.Services.Sound;
 
 namespace OpenGrid.ViewModels;
 
-public partial class BassShakerPresetsViewModel : PresetListViewModel<BassShakerPreset>
+public class BassShakerPresetsViewModel : PresetListViewModel<BassShakerPreset>
 {
     private readonly IBassShakerPresetService _presetService;
+    private readonly IDeviceService _deviceService;
     private readonly IBassShakerService _bassShakerService;
-    private readonly IReadOnlyList<SoundDevice> _connectedSoundDevices;
+    private IReadOnlyList<SoundDevice> _connectedSoundDevices = [];
+    private bool _connectedSoundDevicesLoaded;
 
     public BassShakerPresetsViewModel(
         IBassShakerPresetService presetService,
@@ -16,12 +18,22 @@ public partial class BassShakerPresetsViewModel : PresetListViewModel<BassShaker
         IBassShakerService bassShakerService)
     {
         _presetService = presetService;
+        _deviceService = deviceService;
         _bassShakerService = bassShakerService;
-        _connectedSoundDevices = deviceService.GetPersistedDevices()
-            .OfType<SoundDevice>()
-            .Where(static device => device.Status == DeviceConnectionStatus.Connected)
-            .ToList();
-        InitializePresets();
+    }
+
+    protected override async Task OnLoadedAsync()
+    {
+        if (!_connectedSoundDevicesLoaded)
+        {
+            _connectedSoundDevices = await Task.Run(() =>_deviceService.GetPersistedDevices()
+                .OfType<SoundDevice>()
+                .Where(static device => device.Status == DeviceConnectionStatus.Connected)
+                .ToList());
+            _connectedSoundDevicesLoaded = true;
+        }
+
+        await base.OnLoadedAsync();
     }
 
     protected override IReadOnlyList<BassShakerPreset> GetPresets() => _presetService.GetAll();

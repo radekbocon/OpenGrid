@@ -12,13 +12,27 @@
     x:DataType="vm:BassShakerPresetsViewModel"
     mc:Ignorable="d">
 
+    <Interaction.Behaviors>
+        <EventTriggerBehavior EventName="AttachedToVisualTree">
+            <InvokeCommandAction Command="{Binding LoadedCommand}" />
+        </EventTriggerBehavior>
+    </Interaction.Behaviors>
+
     <Panel>
+        <StackPanel
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            IsVisible="{Binding IsLoading}"
+            Spacing="8">
+            <ProgressBar Width="180" IsIndeterminate="True" />
+            <TextBlock HorizontalAlignment="Center" Text="Loading presets..." />
+        </StackPanel>
 
         <!--  Empty state  -->
         <StackPanel
             HorizontalAlignment="Center"
             VerticalAlignment="Center"
-            IsVisible="{Binding !HasPresets}"
+            IsVisible="{Binding IsEmpty}"
             Spacing="8">
             <avalonia:MaterialIcon
                 HorizontalAlignment="Center"
