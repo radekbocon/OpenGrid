@@ -174,6 +174,8 @@ public class App : Application
             });
         };
 
+        _trayIcon.Menu.Items.Add(showItem);
+        _trayIcon.Menu.Items.Add(new NativeMenuItemSeparator());
         foreach (var menuItem in gameMenuItems)
         {
             _trayIcon.Menu.Items.Add(menuItem);
@@ -185,7 +187,6 @@ public class App : Application
         _trayIcon.Menu.Items.Add(startRecordingItem);
         _trayIcon.Menu.Items.Add(stopRecordingItem);
         _trayIcon.Menu.Items.Add(new NativeMenuItemSeparator());
-        _trayIcon.Menu.Items.Add(showItem);
         _trayIcon.Menu.Items.Add(exitItem);
 
         _trayIcon.Clicked += (_, _) => ShowMainWindow(desktop);
