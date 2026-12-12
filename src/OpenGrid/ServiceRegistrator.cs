@@ -28,6 +28,7 @@ public static class ServiceRegistrator
         services.AddSingleton<INavigationService, NavigationService>();
         services.AddSingleton<ISettingsService, SettingsService>();
         services.AddSingleton<IThemeService, ThemeService>();
+        services.AddSingleton<TrayService>();
         services.AddSingleton<SessionRepository>();
         services.AddSingleton<IDbMigration>(_ => new ImportCsvSessionsMigration());
         services.AddSingleton(sp => new DbMigrationService(

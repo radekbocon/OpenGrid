@@ -35,7 +35,13 @@ public class SteamGameManager
 
     public async Task HandleRunningGamesAsync()
     {
-        foreach (var game in _steamWatcher.RunningGames)
+        var runningGames = _steamWatcher.RunningGames;
+        foreach (var game in runningGames)
+        {
+            _settingsService.RecordRecentlyUsedGame(game.SteamGame.AppId);
+        }
+
+        foreach (var game in runningGames)
         {
             var result = await OnGameStartedAsync(game);
             if (result)

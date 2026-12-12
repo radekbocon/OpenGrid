@@ -11,6 +11,7 @@ internal record UserSettings
     public bool DriveMozaWheelLedsFromTelemetry { get; set; } = true;
     public ObservableSet<int> AutoConnectGameAppIds { get; set; } = [];
     public ObservableSet<int> AutoRecordingGameAppIds { get; set; } = [];
+    public List<int> RecentlyUsedGameAppIds { get; set; } = [];
 }
 
 public sealed class SettingsService : ISettingsService
@@ -76,6 +77,20 @@ public sealed class SettingsService : ISettingsService
         }
     }
 
+    public IReadOnlyList<int> RecentlyUsedGameAppIds => _userSettings.RecentlyUsedGameAppIds;
+
+    public void RecordRecentlyUsedGame(int appId)
+    {
+        if (appId <= 0)
+        {
+            return;
+        }
+
+        _userSettings.RecentlyUsedGameAppIds.Remove(appId);
+        _userSettings.RecentlyUsedGameAppIds.Insert(0, appId);
+        Save();
+    }
+
     public void Save()
     {
         try
@@ -109,6 +124,7 @@ public sealed class SettingsService : ISettingsService
             _userSettings.AutoRecordingGameAppIds.CollectionChanged -= OnSettingsCollectionChanged;
             
             _userSettings = settings ?? _userSettings;
+            _userSettings.RecentlyUsedGameAppIds ??= [];
             
             _userSettings.AutoConnectGameAppIds.CollectionChanged += OnSettingsCollectionChanged;
             _userSettings.AutoRecordingGameAppIds.CollectionChanged += OnSettingsCollectionChanged;
