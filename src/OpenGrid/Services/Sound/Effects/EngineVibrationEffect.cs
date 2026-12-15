@@ -4,13 +4,10 @@ using OpenGrid.Models.Telemetry;
 namespace OpenGrid.Services.Sound.Effects;
 
 /// <summary>
-/// Simulates first-order engine vibration: oscillator frequency follows engine
-/// revolutions per second, while vibration strength rises with engine RPM.
+/// Simulates first-order engine vibration
 /// </summary>
 public sealed class EngineVibrationEffect : BassShakerEffect
 {
-    private const double DefaultReferenceRpm = 8000;
-
     public EngineVibrationEffect(
         BassShakerInputSettings settings,
         BassShakerMapping mapping,
