@@ -13,6 +13,6 @@ public sealed class WheelSpinEffect : BassShakerEffect
     {
     }
 
-    protected override double ResolveTarget(TelemetryRecord telemetry) =>
+    protected override double ResolveGain(TelemetryRecord telemetry) =>
         Normalize(WheelSlipHelper.GetWheelSpin(Mapping.Wheels, telemetry), 1);
 }

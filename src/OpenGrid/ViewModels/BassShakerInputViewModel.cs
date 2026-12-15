@@ -21,9 +21,11 @@ public partial class BassShakerInputViewModel : ViewModelBase
     public TelemetryInput Input => Settings.Input;
     public string InputName => GetDisplayName(Settings.Input);
     public bool UsesWheelSelection => Input is TelemetryInput.WheelSpin or TelemetryInput.WheelLock or TelemetryInput.RoadVibration;
+    public bool UsesFixedFrequency => Input is not TelemetryInput.EngineVibration;
+    public bool UsesLowPassFilter => Input is TelemetryInput.EngineVibration;
     public bool UsesDuration => Input is TelemetryInput.GearShift;
     public bool UsesDebounce => Input is TelemetryInput.GearShift;
-    public bool UsesActivationThresholds => !UsesDuration;
+    public bool UsesActivationThresholds => !UsesDuration && Input is not TelemetryInput.EngineVibration;
     public bool HasMappings => Mappings.Count > 0;
     public bool CanTest => _hasTestDevice && HasMappings && !IsTesting;
     public string TestToolTip => !_hasTestDevice
@@ -47,6 +49,9 @@ public partial class BassShakerInputViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial double Frequency { get; set; }
+
+    [ObservableProperty]
+    public partial double LowPassFrequency { get; set; }
 
     [ObservableProperty]
     public partial double MinPercent { get; set; }
@@ -80,6 +85,7 @@ public partial class BassShakerInputViewModel : ViewModelBase
         IsEnabled = settings.IsEnabled;
         Volume = settings.Volume * 100;
         Frequency = settings.Frequency;
+        LowPassFrequency = settings.LowPassFrequency;
         MinPercent = settings.MinPercent;
         MaxPercent = settings.MaxPercent;
         DurationMs = settings.DurationMs;
@@ -111,6 +117,12 @@ public partial class BassShakerInputViewModel : ViewModelBase
     partial void OnFrequencyChanged(double value)
     {
         Settings.Frequency = value;
+        NotifyChanged();
+    }
+
+    partial void OnLowPassFrequencyChanged(double value)
+    {
+        Settings.LowPassFrequency = value;
         NotifyChanged();
     }
 

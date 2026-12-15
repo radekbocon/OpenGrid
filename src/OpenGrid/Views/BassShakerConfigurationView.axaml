@@ -265,7 +265,10 @@
                                 </Grid>
 
                                 <!--  Frequency  -->
-                                <Grid ColumnDefinitions="110,*" ColumnSpacing="12">
+                                <Grid
+                                    ColumnDefinitions="110,*"
+                                    ColumnSpacing="12"
+                                    IsVisible="{Binding UsesFixedFrequency}">
                                     <TextBlock
                                         Grid.Column="0"
                                         VerticalAlignment="Center"
@@ -287,6 +290,35 @@
                                             VerticalAlignment="Center"
                                             Classes="Body2"
                                             Text="{Binding Frequency, StringFormat='{}{0:0} Hz'}" />
+                                    </Grid>
+                                </Grid>
+
+                                <!--  Low-pass filter  -->
+                                <Grid
+                                    ColumnDefinitions="110,*"
+                                    ColumnSpacing="12"
+                                    IsVisible="{Binding UsesLowPassFilter}">
+                                    <TextBlock
+                                        Grid.Column="0"
+                                        VerticalAlignment="Center"
+                                        Classes="Body2"
+                                        Opacity="0.6"
+                                        Text="Cut-off" />
+                                    <Grid
+                                        Grid.Column="1"
+                                        ColumnDefinitions="*,Auto"
+                                        ColumnSpacing="12">
+                                        <Slider
+                                            Grid.Column="0"
+                                            Maximum="500"
+                                            Minimum="20"
+                                            Value="{Binding LowPassFrequency}" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            MinWidth="52"
+                                            VerticalAlignment="Center"
+                                            Classes="Body2"
+                                            Text="{Binding LowPassFrequency, StringFormat='{}{0:0} Hz'}" />
                                     </Grid>
                                 </Grid>
 

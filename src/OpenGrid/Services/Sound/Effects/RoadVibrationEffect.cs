@@ -20,7 +20,7 @@ public sealed class RoadVibrationEffect : BassShakerEffect
     {
     }
 
-    protected override double ResolveTarget(TelemetryRecord telemetry)
+    protected override double ResolveGain(TelemetryRecord telemetry)
     {
         var velocity = telemetry.SuspensionVelocity;
         var intensity = GetMaximumSelectedVelocity(velocity);
