@@ -25,7 +25,7 @@ public sealed class GearShiftEffect : BassShakerEffect
     {
     }
 
-    protected override double ResolveTarget(TelemetryRecord telemetry)
+    protected override double ResolveGain(TelemetryRecord telemetry)
     {
         var now = Environment.TickCount64;
         var carChanged = _hasLastTelemetry &&

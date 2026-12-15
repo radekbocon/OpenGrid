@@ -10,6 +10,7 @@ public enum TelemetryInput
     WheelLock,
     GearShift,
     RoadVibration,
+    EngineVibration,
 }
 
 [Flags]
@@ -59,6 +60,7 @@ public class BassShakerConfiguration
                     IsEnabled = input.IsEnabled,
                     Volume = input.Volume,
                     Frequency = input.Frequency,
+                    LowPassFrequency = input.LowPassFrequency,
                     MinPercent = input.MinPercent,
                     MaxPercent = input.MaxPercent,
                     DurationMs = input.DurationMs,
@@ -110,6 +112,7 @@ public class BassShakerInputSettings
     public bool IsEnabled { get; set; } = true;
     public double Volume { get; set; } = 1.0;
     public double Frequency { get; set; } = 45.0;
+    public double LowPassFrequency { get; set; } = 100.0;
     public double MinPercent { get; set; } = 0;
     public double MaxPercent { get; set; } = 100;
     public double DurationMs { get; set; } = 100;
@@ -155,6 +158,7 @@ public static class TelemetryInputExtensions
             TelemetryInput.WheelLock => "Wheel Lock",
             TelemetryInput.GearShift => "Gear Shift",
             TelemetryInput.RoadVibration => "Road Vibration",
+            TelemetryInput.EngineVibration => "Engine Vibration",
             _ => input.ToString(),
         };
     }

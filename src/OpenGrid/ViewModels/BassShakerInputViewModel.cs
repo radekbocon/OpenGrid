@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using DialogHostAvalonia;
 using OpenGrid.Controls;
 using OpenGrid.Models;
+using OpenGrid.Services.Sound.Effects;
 
 namespace OpenGrid.ViewModels;
 
@@ -14,16 +15,19 @@ public partial class BassShakerInputViewModel : ViewModelBase
     private readonly ObservableCollection<BassShakerChannelOption> _availableChannels;
     private readonly Func<BassShakerInputSettings, Task>? _testEffect;
     private readonly bool _hasTestDevice;
+    private readonly HashSet<BassShakerEffectCapability> _configurationCapabilities;
     private bool _isLoading;
 
     public BassShakerInputSettings Settings { get; }
     public ObservableCollection<BassShakerMappingViewModel> Mappings { get; } = [];
     public TelemetryInput Input => Settings.Input;
     public string InputName => GetDisplayName(Settings.Input);
-    public bool UsesWheelSelection => Input is TelemetryInput.WheelSpin or TelemetryInput.WheelLock or TelemetryInput.RoadVibration;
-    public bool UsesDuration => Input is TelemetryInput.GearShift;
-    public bool UsesDebounce => Input is TelemetryInput.GearShift;
-    public bool UsesActivationThresholds => !UsesDuration;
+    public bool UsesWheelSelection => HasCapability(BassShakerEffectCapability.WheelSelection);
+    public bool UsesFixedFrequency => HasCapability(BassShakerEffectCapability.FixedFrequency);
+    public bool UsesLowPassFilter => HasCapability(BassShakerEffectCapability.LowPassFilter);
+    public bool UsesDuration => HasCapability(BassShakerEffectCapability.Duration);
+    public bool UsesDebounce => HasCapability(BassShakerEffectCapability.Debounce);
+    public bool UsesActivationThresholds => HasCapability(BassShakerEffectCapability.ActivationThresholds);
     public bool HasMappings => Mappings.Count > 0;
     public bool CanTest => _hasTestDevice && HasMappings && !IsTesting;
     public string TestToolTip => !_hasTestDevice
@@ -49,6 +53,9 @@ public partial class BassShakerInputViewModel : ViewModelBase
     public partial double Frequency { get; set; }
 
     [ObservableProperty]
+    public partial double LowPassFrequency { get; set; }
+
+    [ObservableProperty]
     public partial double MinPercent { get; set; }
 
     [ObservableProperty]
@@ -71,6 +78,7 @@ public partial class BassShakerInputViewModel : ViewModelBase
         Action<BassShakerInputViewModel> onRemove)
     {
         Settings = settings;
+        _configurationCapabilities = BassShakerEffect.GetConfigurationCapabilities(settings.Input).ToHashSet();
         _availableChannels = availableChannels;
         _testEffect = testEffect;
         _hasTestDevice = hasTestDevice;
@@ -80,6 +88,7 @@ public partial class BassShakerInputViewModel : ViewModelBase
         IsEnabled = settings.IsEnabled;
         Volume = settings.Volume * 100;
         Frequency = settings.Frequency;
+        LowPassFrequency = settings.LowPassFrequency;
         MinPercent = settings.MinPercent;
         MaxPercent = settings.MaxPercent;
         DurationMs = settings.DurationMs;
@@ -114,6 +123,12 @@ public partial class BassShakerInputViewModel : ViewModelBase
         NotifyChanged();
     }
 
+    partial void OnLowPassFrequencyChanged(double value)
+    {
+        Settings.LowPassFrequency = value;
+        NotifyChanged();
+    }
+
     partial void OnMinPercentChanged(double value)
     {
         Settings.MinPercent = value;
@@ -145,6 +160,9 @@ public partial class BassShakerInputViewModel : ViewModelBase
             _onChanged();
         }
     }
+
+    private bool HasCapability(BassShakerEffectCapability capability) =>
+        _configurationCapabilities.Contains(capability);
 
     [RelayCommand]
     private void AddMapping()

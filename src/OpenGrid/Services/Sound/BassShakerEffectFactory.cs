@@ -4,7 +4,7 @@ using OpenGrid.Services.Sound.Effects;
 
 namespace OpenGrid.Services.Sound;
 
-public static class TelemetryInputFactory
+public static class BassShakerEffectFactory
 {
     public static BassShakerEffect[] CreateEffects(
         IReadOnlyList<BassShakerInputSettings> inputs,
@@ -29,6 +29,7 @@ public static class TelemetryInputFactory
             TelemetryInput.WheelLock => new WheelLockEffect(settings, mapping, sampleRate),
             TelemetryInput.GearShift => new GearShiftEffect(settings, mapping, sampleRate),
             TelemetryInput.RoadVibration => new RoadVibrationEffect(settings, mapping, sampleRate),
+            TelemetryInput.EngineVibration => new EngineVibrationEffect(settings, mapping, sampleRate),
             _ => new SilentEffect(settings, mapping, sampleRate),
         };
     }
@@ -43,6 +44,6 @@ public static class TelemetryInputFactory
         {
         }
 
-        protected override double ResolveTarget(TelemetryRecord telemetry) => 0;
+        protected override double ResolveGain(TelemetryRecord telemetry) => 0;
     }
 }

@@ -13,7 +13,7 @@ public sealed class TractionControlEffect : BassShakerEffect
     {
     }
 
-    protected override double ResolveTarget(TelemetryRecord telemetry)
+    protected override double ResolveGain(TelemetryRecord telemetry)
     {
         // AC sends garbage values while still in the menu or garage.
         if (telemetry.Distance < 0.5)

@@ -13,6 +13,6 @@ public sealed class WheelLockEffect : BassShakerEffect
     {
     }
 
-    protected override double ResolveTarget(TelemetryRecord telemetry) =>
+    protected override double ResolveGain(TelemetryRecord telemetry) =>
         Normalize(WheelSlipHelper.GetWheelLock(Mapping.Wheels, telemetry), 1);
 }
