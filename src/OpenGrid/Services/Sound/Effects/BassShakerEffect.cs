@@ -3,6 +3,16 @@ using OpenGrid.Models.Telemetry;
 
 namespace OpenGrid.Services.Sound.Effects;
 
+public enum BassShakerEffectCapability
+{
+    WheelSelection,
+    FixedFrequency,
+    LowPassFilter,
+    Duration,
+    Debounce,
+    ActivationThresholds,
+}
+
 /// <summary>
 /// Base class for a single bass shaker effect bound to one output mapping.
 /// The effect owns its telemetry-derived state, smoothing and oscillator, and
@@ -12,6 +22,38 @@ public abstract class BassShakerEffect
 {
     private const double SmoothingTimeConstantSeconds = 0.004;
     private const double TwoPi = Math.PI * 2;
+
+    private static readonly IReadOnlyDictionary<TelemetryInput, IReadOnlyList<BassShakerEffectCapability>>
+        ConfigurationCapabilities = new Dictionary<TelemetryInput, IReadOnlyList<BassShakerEffectCapability>>
+        {
+            [TelemetryInput.Abs] = CreateCapabilities(
+                BassShakerEffectCapability.FixedFrequency,
+                BassShakerEffectCapability.ActivationThresholds),
+            [TelemetryInput.Tc] = CreateCapabilities(
+                BassShakerEffectCapability.FixedFrequency,
+                BassShakerEffectCapability.ActivationThresholds),
+            [TelemetryInput.WheelSpin] = CreateCapabilities(
+                BassShakerEffectCapability.WheelSelection,
+                BassShakerEffectCapability.FixedFrequency,
+                BassShakerEffectCapability.ActivationThresholds),
+            [TelemetryInput.WheelLock] = CreateCapabilities(
+                BassShakerEffectCapability.WheelSelection,
+                BassShakerEffectCapability.FixedFrequency,
+                BassShakerEffectCapability.ActivationThresholds),
+            [TelemetryInput.GearShift] = CreateCapabilities(
+                BassShakerEffectCapability.FixedFrequency,
+                BassShakerEffectCapability.Duration,
+                BassShakerEffectCapability.Debounce),
+            [TelemetryInput.RoadVibration] = CreateCapabilities(
+                BassShakerEffectCapability.WheelSelection,
+                BassShakerEffectCapability.FixedFrequency,
+                BassShakerEffectCapability.ActivationThresholds),
+            [TelemetryInput.EngineVibration] = CreateCapabilities(
+                BassShakerEffectCapability.LowPassFilter),
+        };
+
+    private static readonly IReadOnlyList<BassShakerEffectCapability> NoConfigurationCapabilities =
+        Array.Empty<BassShakerEffectCapability>();
 
     private readonly double _smoothingAlpha;
     private readonly double _lowPassAlpha;
@@ -46,6 +88,9 @@ public abstract class BassShakerEffect
     public BassShakerMapping Mapping { get; }
 
     protected double SampleRate { get; }
+
+    public static IReadOnlyList<BassShakerEffectCapability> GetConfigurationCapabilities(TelemetryInput input) =>
+        ConfigurationCapabilities.GetValueOrDefault(input, NoConfigurationCapabilities);
 
     public void HandleTelemetry(TelemetryRecord telemetry)
     {
@@ -101,4 +146,8 @@ public abstract class BassShakerEffect
             ? Math.Clamp((value - min) / range, 0, 1)
             : 0;
     }
+
+    private static IReadOnlyList<BassShakerEffectCapability> CreateCapabilities(
+        params BassShakerEffectCapability[] capabilities) =>
+        Array.AsReadOnly(capabilities);
 }
