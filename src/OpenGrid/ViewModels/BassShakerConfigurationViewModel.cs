@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DialogHostAvalonia;
+using OpenGrid.Controls;
 using OpenGrid.Models;
 
 namespace OpenGrid.ViewModels;
@@ -16,17 +18,9 @@ public partial class BassShakerConfigurationViewModel : ViewModelBase
     public ObservableCollection<BassShakerPresetChannelViewModel> Channels { get; } = [];
     public ObservableCollection<BassShakerChannelOption> AvailableChannels { get; } = [];
     public ObservableCollection<BassShakerInputViewModel> BassShakerInputs { get; } = [];
-    public ObservableCollection<TelemetryInput> AvailableTelemetryInputs { get; } = [];
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelectedTelemetryInput))]
-    [NotifyCanExecuteChangedFor(nameof(AddBassShakerInputCommand))]
-    public partial TelemetryInput? SelectedTelemetryInput { get; set; }
 
     [ObservableProperty]
     public partial double Volume { get; set; }
-
-    public bool HasSelectedTelemetryInput => SelectedTelemetryInput is not null;
 
     public bool HasBassShakerInputs => BassShakerInputs.Count > 0;
     public bool HasChannels => Channels.Count > 0;
@@ -61,7 +55,6 @@ public partial class BassShakerConfigurationViewModel : ViewModelBase
         }
 
         Volume = configuration.Volume * 100;
-        RefreshAvailableTelemetryInputs();
         _isLoading = false;
     }
 
@@ -76,21 +69,40 @@ public partial class BassShakerConfigurationViewModel : ViewModelBase
         _onChanged();
     }
 
-    [RelayCommand(CanExecute = nameof(HasSelectedTelemetryInput))]
-    private void AddBassShakerInput()
+    [RelayCommand]
+    private async Task AddEffectAsync()
     {
-        if (SelectedTelemetryInput is not { } input)
+        var dialog = new AddPresetEffectDialog(
+            "Add Bass Shaker Effects",
+            Enum.GetValues<TelemetryInput>()
+                .Select(static input => new AddPresetEffectOption(input.ToString(), input.GetDisplayName())));
+        await DialogHost.Show(dialog);
+
+        if (dialog.Result is not { Count: > 0 } selectedInputs)
         {
             return;
         }
 
-        var settings = new BassShakerInputSettings { Input = input };
-        settings.Mappings.Add(new BassShakerMapping { ChannelIndex = GetDefaultChannelIndex() });
-        Configuration.Inputs.Add(settings);
-        AddBassShakerInputViewModel(settings);
+        var addedAny = false;
+        foreach (var key in selectedInputs)
+        {
+            if (!Enum.TryParse<TelemetryInput>(key, out var input) || !Enum.IsDefined(input))
+            {
+                continue;
+            }
 
-        SelectedTelemetryInput = null;
-        RefreshAvailableTelemetryInputs();
+            var settings = new BassShakerInputSettings { Input = input };
+            settings.Mappings.Add(new BassShakerMapping { ChannelIndex = GetDefaultChannelIndex() });
+            Configuration.Inputs.Add(settings);
+            AddBassShakerInputViewModel(settings);
+            addedAny = true;
+        }
+
+        if (!addedAny)
+        {
+            return;
+        }
+
         OnPropertyChanged(nameof(HasBassShakerInputs));
         _onChanged();
     }
@@ -219,7 +231,6 @@ public partial class BassShakerConfigurationViewModel : ViewModelBase
     {
         Configuration.Inputs.Remove(inputViewModel.Settings);
         BassShakerInputs.Remove(inputViewModel);
-        RefreshAvailableTelemetryInputs();
         OnPropertyChanged(nameof(HasBassShakerInputs));
         _onChanged();
     }
@@ -227,14 +238,5 @@ public partial class BassShakerConfigurationViewModel : ViewModelBase
     private void OnBassShakerInputChanged()
     {
         _onChanged();
-    }
-
-    private void RefreshAvailableTelemetryInputs()
-    {
-        AvailableTelemetryInputs.Clear();
-        foreach (var input in Enum.GetValues<TelemetryInput>())
-        {
-            AvailableTelemetryInputs.Add(input);
-        }
     }
 }

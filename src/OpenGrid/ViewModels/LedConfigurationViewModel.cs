@@ -3,6 +3,8 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DialogHostAvalonia;
+using OpenGrid.Controls;
 using OpenGrid.Models;
 
 namespace OpenGrid.ViewModels;
@@ -18,19 +20,12 @@ public sealed partial class LedConfigurationViewModel : ViewModelBase, INotifyDa
 
     public LedPresetConfiguration Configuration { get; }
     public ObservableCollection<LedEffectViewModel> Effects { get; } = [];
-    public IReadOnlyList<LedEffectType> AvailableEffectTypes { get; } = Enum.GetValues<LedEffectType>();
 
     [ObservableProperty]
     private string _ledCountText = string.Empty;
 
     public int LedCount => ParseLedCount(LedCountText, Configuration.LedCount);
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelectedEffectType))]
-    [NotifyCanExecuteChangedFor(nameof(AddEffectCommand))]
-    private LedEffectType? _selectedEffectType;
-
-    public bool HasSelectedEffectType => SelectedEffectType is not null;
     public bool HasEffects => Effects.Count > 0;
 
     public LedConfigurationViewModel(LedPresetConfiguration configuration, Action onChanged)
@@ -67,14 +62,39 @@ public sealed partial class LedConfigurationViewModel : ViewModelBase, INotifyDa
         _onChanged();
     }
 
-    [RelayCommand(CanExecute = nameof(HasSelectedEffectType))]
-    private void AddEffect()
+    [RelayCommand]
+    private async Task AddEffectAsync()
     {
-        if (SelectedEffectType is not { } type || !Enum.IsDefined(type)) return;
-        var effect = LedEffect.CreateDefault(type, LedCount);
-        Configuration.Effects.Add(effect);
-        Effects.Add(CreateEffectViewModel(effect));
-        SelectedEffectType = null;
+        var dialog = new AddPresetEffectDialog(
+            "Add LED Effects",
+            Enum.GetValues<LedEffectType>()
+                .Select(static type => new AddPresetEffectOption(type.ToString(), type.GetDisplayName())));
+        await DialogHost.Show(dialog);
+
+        if (dialog.Result is not { Count: > 0 } selectedTypes)
+        {
+            return;
+        }
+
+        var addedAny = false;
+        foreach (var key in selectedTypes)
+        {
+            if (!Enum.TryParse<LedEffectType>(key, out var type) || !Enum.IsDefined(type))
+            {
+                continue;
+            }
+
+            var effect = LedEffect.CreateDefault(type, LedCount);
+            Configuration.Effects.Add(effect);
+            Effects.Add(CreateEffectViewModel(effect));
+            addedAny = true;
+        }
+
+        if (!addedAny)
+        {
+            return;
+        }
+
         OnPropertyChanged(nameof(HasEffects));
         _onChanged();
     }
