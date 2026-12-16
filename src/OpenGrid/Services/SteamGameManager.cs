@@ -35,7 +35,13 @@ public class SteamGameManager
 
     public async Task HandleRunningGamesAsync()
     {
-        foreach (var game in _steamWatcher.RunningGames)
+        var runningGames = _steamWatcher.RunningGames;
+        foreach (var game in runningGames)
+        {
+            _settingsService.RecordRecentlyUsedGame(game.SteamGame.AppId);
+        }
+
+        foreach (var game in runningGames)
         {
             var result = await OnGameStartedAsync(game);
             if (result)
@@ -81,6 +87,24 @@ public class SteamGameManager
             Arguments = url,
             UseShellExecute = true
         });
+    }
+
+    public Task<bool> ConnectAsync(SteamGameProcess game)
+    {
+        return _telemetryService.ConnectAsync(game.SteamGame);
+    }
+
+    public async Task<bool> LaunchAndConnectAsync(SteamGameProcess game)
+    {
+        LaunchGame(game);
+
+        var timeoutAt = DateTime.UtcNow.AddSeconds(30);
+        while (!IsRunning(game) && DateTime.UtcNow < timeoutAt)
+        {
+            await Task.Delay(1000);
+        }
+
+        return IsRunning(game) && await ConnectAsync(game);
     }
     
     private async Task<bool> OnGameStartedAsync(SteamGameProcess? game)

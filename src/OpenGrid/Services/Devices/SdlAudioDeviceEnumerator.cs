@@ -70,6 +70,7 @@ internal sealed class SdlAudioDeviceEnumerator
                 Id = name,
                 Name = name,
                 Description = $"Output, {spec.Channels} channel(s), {spec.Freq:0.##} Hz",
+                ChannelCount = spec.Channels,
             });
         }
 
@@ -82,4 +83,5 @@ internal sealed class SoundDeviceInfo
     public required string Id { get; init; }
     public required string Name { get; init; }
     public string? Description { get; init; }
+    public required int ChannelCount { get; init; }
 }

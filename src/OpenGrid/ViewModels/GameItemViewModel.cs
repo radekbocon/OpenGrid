@@ -104,7 +104,7 @@ public partial class GameItemViewModel : ViewModelBase
             return;
         }
         
-        await _telemetryService.ConnectAsync(_game.SteamGame);
+        await _gameManager.ConnectAsync(_game);
     }
 
     [RelayCommand]
@@ -115,20 +115,7 @@ public partial class GameItemViewModel : ViewModelBase
             return;
         }
         
-        var launchCts = new CancellationTokenSource();
-        launchCts.CancelAfter(30000);
-        
-        _gameManager.LaunchGame(_game);
-        while (!_gameManager.IsRunning(_game))
-        {
-            if (launchCts.IsCancellationRequested)
-            {
-                return;
-            }
-            await Task.Delay(1000);
-        }
-
-        await ConnectAsync();
+        await _gameManager.LaunchAndConnectAsync(_game);
     }
 
     [RelayCommand]

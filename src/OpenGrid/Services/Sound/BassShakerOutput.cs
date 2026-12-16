@@ -11,16 +11,18 @@ internal sealed class BassShakerOutput : IDisposable
 {
     private const int DefaultSampleRate = 48000;
 
+    // ReSharper disable once PrivateFieldCanBeConvertedToLocalVariable
+    // Gotta keep the reference
     private readonly SDL.AudioStreamCallback _audioCallback;
     private readonly int _channelCount;
+    private readonly double[] _channelSamples;
     private readonly double _sampleRate;
     private IntPtr _stream;
     private float[] _buffer = [];
     private volatile BassShakerEffect[] _effects;
     private double _deviceVolume;
-    private IReadOnlyList<BassShakerInputSettings> _inputSettings;
 
-    public BassShakerOutput(string deviceId, double deviceVolume, IReadOnlyList<BassShakerInputSettings> inputs)
+    public BassShakerOutput(string deviceId, double deviceVolume, IReadOnlyList<BassShakerEffectSettings> inputs)
     {
         var deviceInstance = ResolveDeviceInstance(deviceId);
 
@@ -30,10 +32,10 @@ internal sealed class BassShakerOutput : IDisposable
         }
 
         _sampleRate = deviceSpec.Freq > 0 ? deviceSpec.Freq : DefaultSampleRate;
-        _channelCount = Math.Clamp(deviceSpec.Channels, 1, 2);
+        _channelCount = Math.Max(deviceSpec.Channels, 1);
+        _channelSamples = new double[_channelCount];
         Volatile.Write(ref _deviceVolume, deviceVolume);
-        _effects = TelemetryInputFactory.CreateEffects(inputs, _sampleRate);
-        _inputSettings = inputs;
+        _effects = BassShakerEffectFactory.CreateEffects(inputs, _sampleRate);
         _audioCallback = OnAudioCallback;
 
         var spec = new SDL.AudioSpec
@@ -43,7 +45,7 @@ internal sealed class BassShakerOutput : IDisposable
             Freq = (int)_sampleRate,
         };
 
-        _stream = SDL.OpenAudioDeviceStream(deviceInstance, ref spec, _audioCallback, IntPtr.Zero);
+        _stream = SDL.OpenAudioDeviceStream(deviceInstance, in spec, _audioCallback, IntPtr.Zero);
         if (_stream == IntPtr.Zero)
         {
             throw new InvalidOperationException($"Failed to open audio stream for '{deviceId}': {SDL.GetError()}");
@@ -58,11 +60,10 @@ internal sealed class BassShakerOutput : IDisposable
         }
     }
 
-    public void Reconfigure(double deviceVolume, IReadOnlyList<BassShakerInputSettings> inputs)
+    public void Reconfigure(double deviceVolume, IReadOnlyList<BassShakerEffectSettings> inputs)
     {
         Volatile.Write(ref _deviceVolume, deviceVolume);
-        _effects = TelemetryInputFactory.CreateEffects(inputs, _sampleRate);
-        _inputSettings = inputs;
+        _effects = BassShakerEffectFactory.CreateEffects(inputs, _sampleRate);
     }
 
     public void ApplyTelemetry(TelemetryRecord telemetry)
@@ -97,40 +98,39 @@ internal sealed class BassShakerOutput : IDisposable
 
         for (var frame = 0; frame < frameCount; frame++)
         {
-            var leftSample = 0.0;
-            var rightSample = 0.0;
+            Array.Clear(_channelSamples);
             foreach (var effect in effects)
             {
                 var value = effect.RenderSample();
-                switch (effect.Mapping.Channel)
+                if (effect.Mapping.ChannelIndex is { } mappedChannelIndex)
                 {
-                    case BassShakerChannel.Right:
-                        rightSample += value;
-                        break;
-                    case BassShakerChannel.Left:
-                        leftSample += value;
-                        break;
-                    default:
-                        leftSample += value;
-                        rightSample += value;
-                        break;
+                    if ((uint)mappedChannelIndex < (uint)_channelCount)
+                    {
+                        _channelSamples[mappedChannelIndex] += value;
+                    }
+                    continue;
+                }
+
+                for (var channelIndex = 0; channelIndex < _channelCount; channelIndex++)
+                {
+                    _channelSamples[channelIndex] += value;
                 }
             }
 
             var frameIndex = frame * _channelCount;
-            buffer[frameIndex] = (float)Math.Clamp(leftSample * deviceVolume, -1, 1);
-            if (_channelCount == 2)
+            for (var channelIndex = 0; channelIndex < _channelCount; channelIndex++)
             {
-                buffer[frameIndex + 1] = (float)Math.Clamp(rightSample * deviceVolume, -1, 1);
+                buffer[frameIndex + channelIndex] =
+                    (float)Math.Clamp(_channelSamples[channelIndex] * deviceVolume, -1, 1);
             }
         }
 
         SDL.PutAudioStreamData(stream, MemoryMarshal.Cast<float, byte>(buffer.AsSpan(0, sampleCount)), sampleCount * sizeof(float));
     }
 
-    private static uint ResolveDeviceInstance(string deviceId)
+    internal static uint ResolveDeviceInstance(string deviceId)
     {
-        var deviceIds = SDL.GetAudioPlaybackDevices(out var count) ?? [];
+        var deviceIds = SDL.GetAudioPlaybackDevices(out _) ?? [];
         foreach (var id in deviceIds)
         {
             if (!SDL.IsAudioDevicePhysical(id))

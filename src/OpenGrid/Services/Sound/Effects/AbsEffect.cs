@@ -6,14 +6,14 @@ namespace OpenGrid.Services.Sound.Effects;
 public sealed class AbsEffect : BassShakerEffect
 {
     public AbsEffect(
-        BassShakerInputSettings settings,
+        BassShakerEffectSettings settings,
         BassShakerMapping mapping,
         double sampleRate)
         : base(settings, mapping, sampleRate)
     {
     }
 
-    protected override double ResolveTarget(TelemetryRecord telemetry)
+    protected override double ResolveGain(TelemetryRecord telemetry)
     {
         // AC sends garbage values while still in the menu or garage.
         if (telemetry.Distance < 0.5)

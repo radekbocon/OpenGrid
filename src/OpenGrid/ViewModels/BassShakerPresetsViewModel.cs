@@ -1,16 +1,39 @@
 using OpenGrid.Models;
+using OpenGrid.Services.Devices;
 using OpenGrid.Services.Sound;
 
 namespace OpenGrid.ViewModels;
 
-public partial class BassShakerPresetsViewModel : PresetListViewModel<BassShakerPreset>
+public class BassShakerPresetsViewModel : PresetListViewModel<BassShakerPreset>
 {
     private readonly IBassShakerPresetService _presetService;
+    private readonly IDeviceService _deviceService;
+    private readonly IBassShakerService _bassShakerService;
+    private IReadOnlyList<SoundDevice> _connectedSoundDevices = [];
+    private bool _connectedSoundDevicesLoaded;
 
-    public BassShakerPresetsViewModel(IBassShakerPresetService presetService)
+    public BassShakerPresetsViewModel(
+        IBassShakerPresetService presetService,
+        IDeviceService deviceService,
+        IBassShakerService bassShakerService)
     {
         _presetService = presetService;
-        InitializePresets();
+        _deviceService = deviceService;
+        _bassShakerService = bassShakerService;
+    }
+
+    protected override async Task OnLoadedAsync()
+    {
+        if (!_connectedSoundDevicesLoaded)
+        {
+            _connectedSoundDevices = await Task.Run(() =>_deviceService.GetPersistedDevices()
+                .OfType<SoundDevice>()
+                .Where(static device => device.Status == DeviceConnectionStatus.Connected)
+                .ToList());
+            _connectedSoundDevicesLoaded = true;
+        }
+
+        await base.OnLoadedAsync();
     }
 
     protected override IReadOnlyList<BassShakerPreset> GetPresets() => _presetService.GetAll();
@@ -30,15 +53,53 @@ public partial class BassShakerPresetsViewModel : PresetListViewModel<BassShaker
 
     protected override string GetPresetSummary(BassShakerPreset preset)
     {
-        return preset.Configuration.Inputs.Count == 1
-            ? "1 effect"
-            : $"{preset.Configuration.Inputs.Count} effects";
+        var effects = preset.Configuration.Inputs.Count;
+        var effectSummary = $"{effects} {(effects == 1 ? "effect" : "effects")}";
+        var channels = preset.Configuration.Channels.Count;
+        return $"{effectSummary} · {channels} {(channels == 1 ? "channel" : "channels")}";
     }
 
     protected override object? CreateEditor(BassShakerPreset preset)
     {
-        return new BassShakerConfigurationViewModel(preset.Configuration, OnEditorChanged);
+        var targetDevices = _connectedSoundDevices
+            .Where(device => device.DefaultBassShakerPresetId == preset.Id ||
+                             device.BassShakerOverrides.Any(item => item.PresetId == preset.Id))
+            .ToList();
+        return new BassShakerConfigurationViewModel(
+            preset.Configuration,
+            OnEditorChanged,
+            settings => TestEffectAsync(targetDevices, settings, preset.Configuration.Volume),
+            targetDevices.Count > 0);
     }
+
+    private async Task TestEffectAsync(
+        IReadOnlyList<SoundDevice> targetDevices,
+        BassShakerEffectSettings settings,
+        double masterVolume)
+    {
+        var channelIndexes = settings.Mappings
+            .Select(static mapping => mapping.ChannelIndex)
+            .Distinct()
+            .ToList();
+        double? frequency = settings.Frequency > 0 ? settings.Frequency : null;
+        double? durationMs = settings.Input == BassShakerEffectType.GearShift && settings.DurationMs > 0
+            ? settings.DurationMs
+            : null;
+        var volume = GetNormalizedVolume(masterVolume) * GetNormalizedVolume(settings.Volume);
+
+        foreach (var device in targetDevices)
+        {
+            await _bassShakerService.TestChannelsAsync(
+                device,
+                channelIndexes,
+                frequency,
+                durationMs,
+                volume);
+        }
+    }
+
+    private static double GetNormalizedVolume(double volume) =>
+        double.IsFinite(volume) ? Math.Clamp(volume, 0, 1) : 1;
 
     protected override PresetItemViewModel<BassShakerPreset> CreateItem(
         BassShakerPreset preset,

@@ -101,6 +101,7 @@ public class AcEvoTelemetryClient : ITelemetryClient
                 EngineRpm = physicsData.Value.Rpms,
                 TireTemperatures = physicsData.Value.TyreTemp,
                 WheelSpeeds = WheelSlipCalculator.ToWheelSpeeds(physicsData.Value.WheelAngularSpeed, WheelSlipCalculator.DefaultTyreRadiusMeters),
+                SuspensionTravel = physicsData.Value.SuspensionTravel,
                 LapTime = TimeSpan.FromMilliseconds(graphicsData.Value.CurrentLapTimeMs),
                 Distance = graphicsData.Value.CurrentKm * 1000f,
                 MaxRpm = physicsData.Value.CurrentMaxRpm,

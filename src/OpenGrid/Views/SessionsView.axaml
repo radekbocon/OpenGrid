@@ -75,13 +75,10 @@
                 IsEnabled="{Binding HasActiveFilters}" />
         </Grid>
 
-        <TabControl Padding="0,8,0,0">
+        <TabControl MaxWidth="{StaticResource MaxPageWidth}" Padding="0,8,0,0">
             <TabItem Header="Sessions">
                 <ScrollViewer Padding="0,0,12,0">
-                    <ListBox
-                        Name="SessionsList"
-                        MaxWidth="{StaticResource MaxPageWidth}"
-                        ItemsSource="{Binding Sessions}">
+                    <ListBox Name="SessionsList" ItemsSource="{Binding Sessions}">
                         <Interaction.Behaviors>
                             <EventTriggerBehavior EventName="SelectionChanged">
                                 <InvokeCommandAction Command="{Binding SessionSelectedCommand}" CommandParameter="{Binding #SessionsList.SelectedItem}" />

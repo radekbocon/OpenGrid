@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using Avalonia.Platform;
 using OpenGrid.Models;
 using OpenGrid.ViewModels;
 using OpenGrid.Views;
@@ -11,7 +10,6 @@ using OpenGrid.Services;
 using OpenGrid.Services.Dashboard;
 using OpenGrid.Services.Devices;
 using OpenGrid.Services.Devices.Moza;
-using OpenGrid.Services.SessionPersist;
 using OpenGrid.Services.Sound;
 using OpenGrid.Services.Telemetry;
 
@@ -19,7 +17,7 @@ namespace OpenGrid;
 
 public class App : Application
 {
-    private TrayIcon? _trayIcon;
+    private TrayService? _trayService;
     private ISettingsService? _settingsService;
     private IThemeService? _themeService;
 
@@ -45,6 +43,7 @@ public class App : Application
                 DataContext = mainVewModel
             };
             desktop.MainWindow = mainWindow;
+            desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
             Program.ActivateWindowRequested = () => ShowMainWindow(desktop);
             Launcher.Initialize(TopLevel.GetTopLevel(mainWindow)!.Launcher);
 
@@ -66,65 +65,11 @@ public class App : Application
             var mozaDeviceService = Program.ServiceProvider.GetRequiredService<IMozaDeviceService>();
             mozaDeviceService.InitializeDevicesAsync().FireAndForgetSafe();
 
-            SetupTrayIcon(desktop);
+            _trayService = Program.ServiceProvider.GetRequiredService<TrayService>();
+            _trayService.Initialize(desktop, () => ShowMainWindow(desktop));
         }
 
         base.OnFrameworkInitializationCompleted();
-    }
-
-    private void SetupTrayIcon(IClassicDesktopStyleApplicationLifetime desktop)
-    {
-        var sessionRepository = Program.ServiceProvider.GetRequiredService<SessionRepository>();
-        
-        using var iconStream = AssetLoader.Open(new Uri("avares://OpenGrid/Assets/icon.png"));
-        _trayIcon = new TrayIcon
-        {
-            Icon = new WindowIcon(iconStream),
-            ToolTipText = "OpenGrid",
-            Menu = [],
-        };
-
-        var showItem = new NativeMenuItem("Show OpenGrid");
-        showItem.Click += (_, _) => ShowMainWindow(desktop);
-
-        var exitItem = new NativeMenuItem("Exit OpenGrid");
-        exitItem.Click += (_, _) =>
-        {
-            _trayIcon?.Dispose();
-            _trayIcon = null;
-            desktop.Shutdown();
-        };
-            
-        var startRecordingItem = new NativeMenuItem("Start Recording");
-        startRecordingItem.Click += (_, _) => sessionRepository.StartRecording();
-        startRecordingItem.IsEnabled = !sessionRepository.IsRecording;
-            
-        var stopRecordingItem = new NativeMenuItem("Stop Recording");
-        stopRecordingItem.Click += (_, _) => sessionRepository.StopRecording();
-        stopRecordingItem.IsEnabled = sessionRepository.IsRecording;
-            
-
-        sessionRepository.IsRecordingChanged += (_, isRecording) =>
-        {
-            Dispatcher.Invoke(() =>
-            {
-                startRecordingItem.IsEnabled = !isRecording;
-                stopRecordingItem.IsEnabled = isRecording;
-            });
-        };
-
-        _trayIcon.Menu.Items.Add(startRecordingItem);
-        _trayIcon.Menu.Items.Add(stopRecordingItem);
-        _trayIcon.Menu.Items.Add(new NativeMenuItemSeparator());
-        _trayIcon.Menu.Items.Add(showItem);
-        _trayIcon.Menu.Items.Add(exitItem);
-
-        _trayIcon.Clicked += (_, _) => ShowMainWindow(desktop);
-            
-        if (_trayIcon != null)
-        {
-            TrayIcon.SetIcons(this, [_trayIcon]);
-        }
     }
 
     private void MainWindowOnClosing(object? sender, WindowClosingEventArgs e)
@@ -134,12 +79,17 @@ public class App : Application
             e.Cancel = true;
             mainWindow.Hide();
         }
+        else
+        {
+            _trayService?.Dispose();
+        }
     }
 
     private void DesktopOnExit(object? sender, ControlledApplicationLifetimeExitEventArgs e)
     {
         try
         {
+            _trayService?.Dispose();
             var dashboardServer = Program.ServiceProvider.GetService<DashboardHttpServer>();
             dashboardServer?.StopAsync().FireAndForgetSafe();
         }

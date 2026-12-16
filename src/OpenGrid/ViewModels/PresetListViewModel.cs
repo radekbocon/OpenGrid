@@ -12,9 +12,17 @@ namespace OpenGrid.ViewModels;
 /// </summary>
 public abstract partial class PresetListViewModel<TPreset> : ViewModelBase where TPreset : class
 {
-    public ObservableCollection<PresetItemViewModel<TPreset>> Presets { get; } = [];
+    private bool _isInitialized;
+    private Task? _initializationTask;
+
+    public ObservableCollection<PresetItemViewModel<TPreset>> Presets { get; private set; } = [];
 
     public bool HasPresets => Presets.Count > 0;
+    public bool IsEmpty => !IsLoading && !HasPresets;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    private bool _isLoading = true;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsPresetSelected))]
@@ -38,27 +46,66 @@ public abstract partial class PresetListViewModel<TPreset> : ViewModelBase where
         Action<PresetItemViewModel<TPreset>> duplicate,
         Func<PresetItemViewModel<TPreset>, Task> remove);
 
-    /// <summary>Loads presets once when the page view model is created.</summary>
-    public void InitializePresets()
+    protected override async Task OnLoadedAsync()
     {
-        Refresh();
+        await base.OnLoadedAsync();
+        await (_initializationTask ??= InitializePresetsAsync());
+    }
+
+    private async Task InitializePresetsAsync()
+    {
+        if (_isInitialized)
+        {
+            return;
+        }
+
+        IsLoading = true;
+        try
+        {
+            var presets = GetPresets().ToArray();
+            var items = await Task.Run(() =>
+                presets
+                    .OrderBy(GetPresetName, StringComparer.OrdinalIgnoreCase)
+                    .Select(preset => CreateItem(preset, DuplicatePreset, RemovePresetAsync))
+                    .ToList());
+
+            Presets = new ObservableCollection<PresetItemViewModel<TPreset>>(items);
+            OnPropertyChanged(nameof(Presets));
+            OnPropertyChanged(nameof(HasPresets));
+            OnPropertyChanged(nameof(IsEmpty));
+            SelectedPreset = Presets.FirstOrDefault();
+            _isInitialized = true;
+        }
+        catch
+        {
+            _initializationTask = null;
+            throw;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
     }
 
     partial void OnSelectedPresetChanged(PresetItemViewModel<TPreset>? value)
     {
-        Editor = value is null ? null : CreateEditor(value.Preset);
-    }
-
-    private void Refresh()
-    {
-        Presets.Clear();
-        foreach (var preset in GetPresets().OrderBy(GetPresetName, StringComparer.OrdinalIgnoreCase))
+        if (value is null)
         {
-            Presets.Add(CreateItem(preset, DuplicatePreset, RemovePresetAsync));
+            Editor = null;
+            return;
         }
 
-        OnPropertyChanged(nameof(HasPresets));
-        SelectedPreset = Presets.FirstOrDefault();
+        Editor = null;
+        CreateEditorAsync(value).FireAndForgetSafe();
+    }
+
+    private async Task CreateEditorAsync(PresetItemViewModel<TPreset> selected)
+    {
+        var editor = await Task.Run(() => CreateEditor(selected.Preset));
+        if (SelectedPreset == selected)
+        {
+            Editor = editor;
+        }
     }
 
     [RelayCommand]

@@ -10,6 +10,13 @@ public interface IBassShakerService : IDisposable
 {
     Task InitializeAsync();
     void ConfigureDevice(SoundDevice device);
+    Task TestChannelAsync(SoundDevice device, int channelIndex);
+    Task TestChannelsAsync(
+        SoundDevice device,
+        IReadOnlyCollection<int?> channelIndexes,
+        double? frequency = null,
+        double? durationMs = null,
+        double? volume = null);
     void RemoveDevice(string deviceId);
 }
 
@@ -21,6 +28,7 @@ public sealed class BassShakerService : IBassShakerService
     private readonly Dictionary<string, SoundDevice> _devices = [];
     private readonly Dictionary<string, BassShakerOutputState> _outputs = [];
     private readonly SemaphoreSlim _sync = new(1, 1);
+    private readonly SemaphoreSlim _channelTestSync = new(1, 1);
     private SteamGame? _currentGame;
     private Car? _currentCar;
     private bool _disposed;
@@ -72,6 +80,38 @@ public sealed class BassShakerService : IBassShakerService
         finally
         {
             _sync.Release();
+        }
+    }
+
+    public async Task TestChannelAsync(SoundDevice device, int channelIndex)
+    {
+        await TestChannelsAsync(device, [channelIndex]);
+    }
+
+    public async Task TestChannelsAsync(
+        SoundDevice device,
+        IReadOnlyCollection<int?> channelIndexes,
+        double? frequency = null,
+        double? durationMs = null,
+        double? volume = null)
+    {
+        await _channelTestSync.WaitAsync();
+        try
+        {
+            await BassShakerChannelTester.TestChannelsAsync(
+                device.Id,
+                channelIndexes,
+                frequency,
+                durationMs,
+                volume);
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Failed to test output channels on device {Device}", device.Name);
+        }
+        finally
+        {
+            _channelTestSync.Release();
         }
     }
 

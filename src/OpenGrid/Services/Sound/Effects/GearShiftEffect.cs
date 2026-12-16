@@ -18,14 +18,14 @@ public sealed class GearShiftEffect : BassShakerEffect
     private double _impulseRemaining;
 
     public GearShiftEffect(
-        BassShakerInputSettings settings,
+        BassShakerEffectSettings settings,
         BassShakerMapping mapping,
         double sampleRate)
         : base(settings, mapping, sampleRate)
     {
     }
 
-    protected override double ResolveTarget(TelemetryRecord telemetry)
+    protected override double ResolveGain(TelemetryRecord telemetry)
     {
         var now = Environment.TickCount64;
         var carChanged = _hasLastTelemetry &&

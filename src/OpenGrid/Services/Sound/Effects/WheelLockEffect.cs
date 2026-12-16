@@ -6,13 +6,13 @@ namespace OpenGrid.Services.Sound.Effects;
 public sealed class WheelLockEffect : BassShakerEffect
 {
     public WheelLockEffect(
-        BassShakerInputSettings settings,
+        BassShakerEffectSettings settings,
         BassShakerMapping mapping,
         double sampleRate)
         : base(settings, mapping, sampleRate)
     {
     }
 
-    protected override double ResolveTarget(TelemetryRecord telemetry) =>
+    protected override double ResolveGain(TelemetryRecord telemetry) =>
         Normalize(WheelSlipHelper.GetWheelLock(Mapping.Wheels, telemetry), 1);
 }

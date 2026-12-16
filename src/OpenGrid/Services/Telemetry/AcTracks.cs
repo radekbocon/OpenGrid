@@ -44,6 +44,7 @@ public static class AcTracks
         ["bathurst"] = "Mount Panorama Circuit",
         ["misano"] = "Misano World Circuit Marco Simoncelli",
         ["paul_ricard"] = "Circuit Paul Ricard",
+        ["oulton_park"] = "Oulton Park",
     };
 
     public static string GetName(string trackKey)

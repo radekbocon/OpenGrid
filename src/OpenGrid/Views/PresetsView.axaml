@@ -17,7 +17,7 @@
             DockPanel.Dock="Top"
             IsBackButtonVisible="False" />
 
-        <TabControl Padding="0,8,0,0">
+        <TabControl MaxWidth="{StaticResource MaxPageWidth}" Padding="0,8,0,0">
             <TabItem Header="Bass Shakers">
                 <ContentControl Content="{Binding BassShakers}" />
             </TabItem>

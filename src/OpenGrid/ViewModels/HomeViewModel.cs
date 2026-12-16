@@ -65,12 +65,21 @@ public partial class HomeViewModel : ViewModelBase
     {
         _steamGameManager.GameStarted += OnSteamGameStarted;
         _steamGameManager.GameStopped += OnSteamGameStopped;
+        _sessionRepository.IsRecordingChanged += SessionRepositoryOnIsRecordingChanged;
         SetInstalledGames();
 
         await RunDatabaseMigrationsAsync();
         await LoadLastSessionAsync();
         LoadFavoriteDevices();
         await base.OnLoadedAsync();
+    }
+
+    private void SessionRepositoryOnIsRecordingChanged(object? sender, bool isRecording)
+    {
+        if (!isRecording)
+        {
+            LoadLastSessionAsync().FireAndForgetSafe();
+        }
     }
 
     private void LoadFavoriteDevices()
@@ -122,6 +131,7 @@ public partial class HomeViewModel : ViewModelBase
     {
         _steamGameManager.GameStarted -= OnSteamGameStarted;
         _steamGameManager.GameStopped -= OnSteamGameStopped;
+        _sessionRepository.IsRecordingChanged -= SessionRepositoryOnIsRecordingChanged;
         
         return base.OnUnloadedAsync();
     }

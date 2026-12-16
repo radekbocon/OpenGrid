@@ -7,11 +7,12 @@
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <ApplicationManifest>app.manifest</ApplicationManifest>
         <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
-        <Version>0.4.0</Version>
+        <Version>0.5.0</Version>
     </PropertyGroup>
 
     <ItemGroup>
         <AvaloniaResource Include="Assets\**" />
+    <EmbeddedResource Include="Assets\Telemetry\debug-session.json" LogicalName="OpenGrid.DebugTelemetrySession.json" />
     <EmbeddedResource Include="Assets\Dashboards\**\*.html" />
     <EmbeddedResource Include="Assets\Dashboards\**\*.json" />
     <EmbeddedResource Include="Assets\Dashboards\**\*.js" />
