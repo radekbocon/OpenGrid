@@ -18,7 +18,7 @@ public sealed class GearShiftEffect : BassShakerEffect
     private double _impulseRemaining;
 
     public GearShiftEffect(
-        BassShakerInputSettings settings,
+        BassShakerEffectSettings settings,
         BassShakerMapping mapping,
         double sampleRate)
         : base(settings, mapping, sampleRate)

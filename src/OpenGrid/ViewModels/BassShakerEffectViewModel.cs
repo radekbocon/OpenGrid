@@ -8,19 +8,17 @@ using OpenGrid.Services.Sound.Effects;
 
 namespace OpenGrid.ViewModels;
 
-public partial class BassShakerInputViewModel : ViewModelBase
+public partial class BassShakerEffectViewModel : ViewModelBase
 {
     private readonly Action _onChanged;
-    private readonly Action<BassShakerInputViewModel> _onRemove;
+    private readonly Action<BassShakerEffectViewModel> _onRemove;
     private readonly ObservableCollection<BassShakerChannelOption> _availableChannels;
-    private readonly Func<BassShakerInputSettings, Task>? _testEffect;
+    private readonly Func<BassShakerEffectSettings, Task>? _testEffect;
     private readonly bool _hasTestDevice;
     private readonly HashSet<BassShakerEffectCapability> _configurationCapabilities;
-    private bool _isLoading;
 
-    public BassShakerInputSettings Settings { get; }
+    public BassShakerEffectSettings Settings { get; }
     public ObservableCollection<BassShakerMappingViewModel> Mappings { get; } = [];
-    public BassShakerEffectType Input => Settings.Input;
     public string InputName => Settings.Input.GetDisplayName();
     public bool UsesWheelSelection => HasCapability(BassShakerEffectCapability.WheelSelection);
     public bool UsesFixedFrequency => HasCapability(BassShakerEffectCapability.FixedFrequency);
@@ -67,13 +65,13 @@ public partial class BassShakerInputViewModel : ViewModelBase
     [ObservableProperty]
     public partial double DebounceMs { get; set; }
 
-    public BassShakerInputViewModel(
-        BassShakerInputSettings settings,
+    public BassShakerEffectViewModel(
+        BassShakerEffectSettings settings,
         ObservableCollection<BassShakerChannelOption> availableChannels,
-        Func<BassShakerInputSettings, Task>? testEffect,
+        Func<BassShakerEffectSettings, Task>? testEffect,
         bool hasTestDevice,
         Action onChanged,
-        Action<BassShakerInputViewModel> onRemove)
+        Action<BassShakerEffectViewModel> onRemove)
     {
         Settings = settings;
         _configurationCapabilities = BassShakerEffect.GetConfigurationCapabilities(settings.Input).ToHashSet();
@@ -82,7 +80,6 @@ public partial class BassShakerInputViewModel : ViewModelBase
         _hasTestDevice = hasTestDevice;
         _onChanged = onChanged;
         _onRemove = onRemove;
-        _isLoading = true;
         IsEnabled = settings.IsEnabled;
         Volume = settings.Volume * 100;
         Frequency = settings.Frequency;
@@ -94,13 +91,8 @@ public partial class BassShakerInputViewModel : ViewModelBase
 
         foreach (var mapping in settings.Mappings)
         {
-            if (mapping is not null)
-            {
-                AddMappingViewModel(mapping);
-            }
+            AddMappingViewModel(mapping);
         }
-
-        _isLoading = false;
     }
 
     partial void OnIsEnabledChanged(bool value)
@@ -153,10 +145,7 @@ public partial class BassShakerInputViewModel : ViewModelBase
 
     private void NotifyChanged()
     {
-        if (!_isLoading)
-        {
-            _onChanged();
-        }
+        _onChanged();
     }
 
     private bool HasCapability(BassShakerEffectCapability capability) =>

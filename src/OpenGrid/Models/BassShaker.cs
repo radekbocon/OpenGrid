@@ -26,25 +26,14 @@ public enum WheelSelection
 
 public class BassShakerConfiguration
 {
-    private List<string> _channels = ["Channel 1", "Channel 2"];
-    private List<BassShakerInputSettings> _inputs = [];
-
     public double Volume { get; set; } = 1.0;
 
     /// <summary>
     /// Preset channel names. Their order maps to the target device's output channels.
     /// </summary>
-    public List<string> Channels
-    {
-        get => _channels;
-        set => _channels = value ?? [];
-    }
+    public List<string> Channels { get; init; } = ["Channel 1", "Channel 2"];
 
-    public List<BassShakerInputSettings> Inputs
-    {
-        get => _inputs;
-        set => _inputs = value ?? [];
-    }
+    public List<BassShakerEffectSettings> Inputs { get; init; } = [];
 
     public BassShakerConfiguration Clone()
     {
@@ -53,8 +42,7 @@ public class BassShakerConfiguration
             Volume = Volume,
             Channels = Channels.ToList(),
             Inputs = Inputs
-                .Where(static input => input is not null)
-                .Select(static input => new BassShakerInputSettings
+                .Select(static input => new BassShakerEffectSettings
                 {
                     Input = input.Input,
                     IsEnabled = input.IsEnabled,
@@ -66,7 +54,6 @@ public class BassShakerConfiguration
                     DurationMs = input.DurationMs,
                     DebounceMs = input.DebounceMs,
                     Mappings = input.Mappings
-                        .Where(static mapping => mapping is not null)
                         .Select(static mapping => new BassShakerMapping
                         {
                             ChannelIndex = mapping.ChannelIndex,
@@ -81,39 +68,25 @@ public class BassShakerConfiguration
 
 public class BassShakerPreset
 {
-    private BassShakerConfiguration _configuration = new();
-
     public string Id { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
 
-    public BassShakerConfiguration Configuration
-    {
-        get => _configuration;
-        set => _configuration = value ?? new BassShakerConfiguration();
-    }
+    public BassShakerConfiguration Configuration { get; init; } = new();
 }
 
-public class BassShakerPresetOverride : PresetOverride
-{
-}
+public class BassShakerPresetOverride : PresetOverride;
 
-public class BassShakerInputSettings
+public class BassShakerEffectSettings
 {
-    private List<BassShakerMapping> _mappings = [];
-
     public BassShakerEffectType Input { get; set; }
 
-    public List<BassShakerMapping> Mappings
-    {
-        get => _mappings;
-        set => _mappings = value ?? [];
-    }
+    public List<BassShakerMapping> Mappings { get; init; } = [];
 
     public bool IsEnabled { get; set; } = true;
-    public double Volume { get; set; } = 1.0;
+    public double Volume { get; set; } = 0.8;
     public double Frequency { get; set; } = 45.0;
     public double LowPassFrequency { get; set; } = 100.0;
-    public double MinPercent { get; set; } = 0;
+    public double MinPercent { get; set; }
     public double MaxPercent { get; set; } = 100;
     public double DurationMs { get; set; } = 100;
     public double DebounceMs { get; set; } = 100;

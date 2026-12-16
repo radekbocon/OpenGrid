@@ -74,7 +74,7 @@ public class BassShakerPresetsViewModel : PresetListViewModel<BassShakerPreset>
 
     private async Task TestEffectAsync(
         IReadOnlyList<SoundDevice> targetDevices,
-        BassShakerInputSettings settings,
+        BassShakerEffectSettings settings,
         double masterVolume)
     {
         var channelIndexes = settings.Mappings

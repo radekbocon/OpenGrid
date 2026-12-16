@@ -13,7 +13,6 @@ public sealed partial class LedConfigurationViewModel : ViewModelBase, INotifyDa
 {
     private readonly Action _onChanged;
     private readonly Dictionary<string, string> _errors = [];
-    private bool _isLoading = true;
 
     public event EventHandler<DataErrorsChangedEventArgs>? ErrorsChanged;
     public bool HasErrors => _errors.Count > 0;
@@ -35,13 +34,12 @@ public sealed partial class LedConfigurationViewModel : ViewModelBase, INotifyDa
         LedCountText = Math.Max(1, configuration.LedCount).ToString();
         configuration.LedCount = LedCount;
 
-        foreach (var effect in configuration.Effects.Where(static effect => effect is not null))
+        foreach (var effect in configuration.Effects)
         {
             Effects.Add(CreateEffectViewModel(effect));
         }
 
         if (Effects.Count > 0) Effects[0].IsExpanded = true;
-        _isLoading = false;
     }
 
     public IEnumerable GetErrors(string? propertyName) =>
@@ -49,7 +47,6 @@ public sealed partial class LedConfigurationViewModel : ViewModelBase, INotifyDa
 
     partial void OnLedCountTextChanged(string value)
     {
-        if (_isLoading) return;
         if (!int.TryParse(value, out var ledCount) || ledCount < 1)
         {
             SetError(nameof(LedCountText), "Enter a whole number greater than 0");

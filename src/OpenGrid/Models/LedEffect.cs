@@ -115,21 +115,14 @@ public sealed record LedEffectFlicker(string Id, int IntervalMs);
 
 public sealed class RpmSegmentedLedEffect : LedEffect
 {
-    private List<RpmLedSegment> _segments = [];
-
     public override LedEffectType Type => LedEffectType.Rpm;
 
-    public List<RpmLedSegment> Segments
-    {
-        get => _segments;
-        set => _segments = value ?? [];
-    }
+    public List<RpmLedSegment> Segments { get; set; } = [];
 
     public override LedEffect Clone() => new RpmSegmentedLedEffect
     {
         IsEnabled = IsEnabled,
         Segments = Segments
-            .Where(static segment => segment is not null)
             .Select(static segment => new RpmLedSegment
             {
                 ThresholdPercent = segment.ThresholdPercent,
@@ -206,15 +199,9 @@ public sealed class RpmSegmentedLedEffect : LedEffect
 
 public sealed class RpmGradientLedEffect : LedEffect
 {
-    private List<RpmGradientStop> _gradientStops = [];
-
     public override LedEffectType Type => LedEffectType.RpmGradient;
 
-    public List<RpmGradientStop> GradientStops
-    {
-        get => _gradientStops;
-        set => _gradientStops = value ?? [];
-    }
+    public List<RpmGradientStop> GradientStops { get; set; } = [];
 
     public bool GradientFlicker { get; set; }
     public int GradientFlickerThresholdPercent { get; set; } = RpmGradientStop.MaxThresholdPercent;
@@ -223,7 +210,7 @@ public sealed class RpmGradientLedEffect : LedEffect
     public override LedEffect Clone() => new RpmGradientLedEffect
     {
         IsEnabled = IsEnabled,
-        GradientStops = GradientStops.Where(static stop => stop is not null).Select(static stop => stop.Clone()).ToList(),
+        GradientStops = GradientStops.Select(static stop => stop.Clone()).ToList(),
         GradientFlicker = GradientFlicker,
         GradientFlickerThresholdPercent = GradientFlickerThresholdPercent,
         GradientFlickerMs = GradientFlickerMs,

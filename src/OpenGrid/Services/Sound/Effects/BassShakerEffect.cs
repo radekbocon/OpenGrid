@@ -65,7 +65,7 @@ public abstract class BassShakerEffect
     private double _phase;
 
     protected BassShakerEffect(
-        BassShakerInputSettings settings,
+        BassShakerEffectSettings settings,
         BassShakerMapping mapping,
         double sampleRate,
         bool useLowPassFilter = false)
@@ -84,7 +84,7 @@ public abstract class BassShakerEffect
         _smoothedFrequency = settings.Frequency;
     }
 
-    public BassShakerInputSettings Settings { get; }
+    public BassShakerEffectSettings Settings { get; }
     public BassShakerMapping Mapping { get; }
 
     protected double SampleRate { get; }

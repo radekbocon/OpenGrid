@@ -7,7 +7,7 @@ namespace OpenGrid.Services.Sound;
 public static class BassShakerEffectFactory
 {
     public static BassShakerEffect[] CreateEffects(
-        IReadOnlyList<BassShakerInputSettings> inputs,
+        IReadOnlyList<BassShakerEffectSettings> inputs,
         double sampleRate)
     {
         return inputs
@@ -17,7 +17,7 @@ public static class BassShakerEffectFactory
     }
 
     public static BassShakerEffect CreateEffect(
-        BassShakerInputSettings settings,
+        BassShakerEffectSettings settings,
         BassShakerMapping mapping,
         double sampleRate)
     {
@@ -37,7 +37,7 @@ public static class BassShakerEffectFactory
     private sealed class SilentEffect : BassShakerEffect
     {
         public SilentEffect(
-            BassShakerInputSettings settings,
+            BassShakerEffectSettings settings,
             BassShakerMapping mapping,
             double sampleRate)
             : base(settings, mapping, sampleRate)

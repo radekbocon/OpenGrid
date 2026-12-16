@@ -115,9 +115,9 @@
                     Theme="{StaticResource MaterialOutlineButton}" />
             </Grid>
 
-            <ItemsControl ItemsSource="{Binding BassShakerInputs}">
+            <ItemsControl ItemsSource="{Binding BassShakerEffects}">
                 <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="viewModels:BassShakerInputViewModel">
+                    <DataTemplate x:DataType="viewModels:BassShakerEffectViewModel">
                         <Expander
                             Margin="2,8"
                             Background="{DynamicResource MaterialTextFieldBoxBackgroundBrush}"
@@ -458,7 +458,7 @@
             <!--  No inputs hint  -->
             <TextBlock
                 Classes="Body2"
-                IsVisible="{Binding !HasBassShakerInputs}"
+                IsVisible="{Binding !HasBassShakerEffects}"
                 Opacity="0.5"
                 Text="No vibration effects configured yet." />
         </StackPanel>
