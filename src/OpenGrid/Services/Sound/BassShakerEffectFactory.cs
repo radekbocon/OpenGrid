@@ -23,13 +23,13 @@ public static class BassShakerEffectFactory
     {
         return settings.Input switch
         {
-            TelemetryInput.Abs => new AbsEffect(settings, mapping, sampleRate),
-            TelemetryInput.Tc => new TractionControlEffect(settings, mapping, sampleRate),
-            TelemetryInput.WheelSpin => new WheelSpinEffect(settings, mapping, sampleRate),
-            TelemetryInput.WheelLock => new WheelLockEffect(settings, mapping, sampleRate),
-            TelemetryInput.GearShift => new GearShiftEffect(settings, mapping, sampleRate),
-            TelemetryInput.RoadVibration => new RoadVibrationEffect(settings, mapping, sampleRate),
-            TelemetryInput.EngineVibration => new EngineVibrationEffect(settings, mapping, sampleRate),
+            BassShakerEffectType.Abs => new AbsEffect(settings, mapping, sampleRate),
+            BassShakerEffectType.Tc => new TractionControlEffect(settings, mapping, sampleRate),
+            BassShakerEffectType.WheelSpin => new WheelSpinEffect(settings, mapping, sampleRate),
+            BassShakerEffectType.WheelLock => new WheelLockEffect(settings, mapping, sampleRate),
+            BassShakerEffectType.GearShift => new GearShiftEffect(settings, mapping, sampleRate),
+            BassShakerEffectType.RoadVibration => new RoadVibrationEffect(settings, mapping, sampleRate),
+            BassShakerEffectType.EngineVibration => new EngineVibrationEffect(settings, mapping, sampleRate),
             _ => new SilentEffect(settings, mapping, sampleRate),
         };
     }

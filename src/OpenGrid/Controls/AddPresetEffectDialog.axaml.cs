@@ -54,7 +54,7 @@ public partial class AddPresetEffectDialog : UserControl
     }
 }
 
-public sealed class AddPresetEffectOption(string key, string name) : INotifyPropertyChanged
+public sealed class AddPresetEffectOption(string key, string name, string description) : INotifyPropertyChanged
 {
     private bool _isSelected;
 
@@ -62,6 +62,7 @@ public sealed class AddPresetEffectOption(string key, string name) : INotifyProp
 
     public string Key { get; } = key;
     public string Name { get; } = name;
+    public string Description { get; } = description;
 
     public bool IsSelected
     {

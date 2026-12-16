@@ -68,7 +68,10 @@ public sealed partial class LedConfigurationViewModel : ViewModelBase, INotifyDa
         var dialog = new AddPresetEffectDialog(
             "Add LED Effects",
             Enum.GetValues<LedEffectType>()
-                .Select(static type => new AddPresetEffectOption(type.ToString(), type.GetDisplayName())));
+                .Select(static type => new AddPresetEffectOption(
+                    type.ToString(),
+                    type.GetDisplayName(),
+                    type.GetDescription())));
         await DialogHost.Show(dialog);
 
         if (dialog.Result is not { Count: > 0 } selectedTypes)

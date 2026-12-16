@@ -74,8 +74,11 @@ public partial class BassShakerConfigurationViewModel : ViewModelBase
     {
         var dialog = new AddPresetEffectDialog(
             "Add Bass Shaker Effects",
-            Enum.GetValues<TelemetryInput>()
-                .Select(static input => new AddPresetEffectOption(input.ToString(), input.GetDisplayName())));
+            Enum.GetValues<BassShakerEffectType>()
+                .Select(static input => new AddPresetEffectOption(
+                    input.ToString(),
+                    input.GetDisplayName(),
+                    input.GetDescription())));
         await DialogHost.Show(dialog);
 
         if (dialog.Result is not { Count: > 0 } selectedInputs)
@@ -86,7 +89,7 @@ public partial class BassShakerConfigurationViewModel : ViewModelBase
         var addedAny = false;
         foreach (var key in selectedInputs)
         {
-            if (!Enum.TryParse<TelemetryInput>(key, out var input) || !Enum.IsDefined(input))
+            if (!Enum.TryParse<BassShakerEffectType>(key, out var input) || !Enum.IsDefined(input))
             {
                 continue;
             }

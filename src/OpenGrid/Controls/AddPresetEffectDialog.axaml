@@ -4,6 +4,24 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="clr-namespace:OpenGrid.Controls"
     x:DataType="local:AddPresetEffectDialog">
+    <UserControl.Styles>
+        <Style Selector="ToggleButton.effectOptionToggle">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="Border.effectOption">
+            <Setter Property="Background" Value="{DynamicResource MaterialTextFieldBoxBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource MaterialDividerBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="4" />
+        </Style>
+        <Style Selector="Border.effectOption.selected">
+            <Setter Property="BorderBrush" Value="{DynamicResource MaterialPrimaryMidBrush}" />
+        </Style>
+    </UserControl.Styles>
     <Grid
         MinWidth="420"
         Margin="24"
@@ -15,16 +33,36 @@
             Classes="Body2"
             Opacity="0.6"
             Text="Select one or more effects to add." />
-        <ScrollViewer
-            Grid.Row="2"
-            MaxHeight="360">
-            <ItemsControl ItemsSource="{Binding Options}">
+        <ScrollViewer Grid.Row="2" MaxHeight="360">
+            <ItemsControl Margin="0,0,12,0" ItemsSource="{Binding Options}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="local:AddPresetEffectOption">
-                        <CheckBox
-                            Margin="0,4"
-                            Content="{Binding Name}"
-                            IsChecked="{Binding IsSelected, Mode=TwoWay}" />
+                        <ToggleButton
+                            Margin="0,3"
+                            Classes="effectOptionToggle"
+                            IsChecked="{Binding IsSelected, Mode=TwoWay}">
+                            <Border
+                                Padding="12"
+                                Classes="effectOption"
+                                Classes.selected="{Binding IsSelected}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Classes="Subtitle1" Text="{Binding Name}" />
+                                        <TextBlock
+                                            Classes="Body2"
+                                            Opacity="0.65"
+                                            Text="{Binding Description}"
+                                            TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <CheckBox
+                                        Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        Focusable="False"
+                                        IsChecked="{Binding IsSelected}"
+                                        IsHitTestVisible="False" />
+                                </Grid>
+                            </Border>
+                        </ToggleButton>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>

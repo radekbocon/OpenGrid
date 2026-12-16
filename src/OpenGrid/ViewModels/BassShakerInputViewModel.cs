@@ -20,8 +20,8 @@ public partial class BassShakerInputViewModel : ViewModelBase
 
     public BassShakerInputSettings Settings { get; }
     public ObservableCollection<BassShakerMappingViewModel> Mappings { get; } = [];
-    public TelemetryInput Input => Settings.Input;
-    public string InputName => GetDisplayName(Settings.Input);
+    public BassShakerEffectType Input => Settings.Input;
+    public string InputName => Settings.Input.GetDisplayName();
     public bool UsesWheelSelection => HasCapability(BassShakerEffectCapability.WheelSelection);
     public bool UsesFixedFrequency => HasCapability(BassShakerEffectCapability.FixedFrequency);
     public bool UsesLowPassFilter => HasCapability(BassShakerEffectCapability.LowPassFilter);
@@ -66,8 +66,6 @@ public partial class BassShakerInputViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial double DebounceMs { get; set; }
-
-    public static string GetDisplayName(TelemetryInput input) => input.GetDisplayName();
 
     public BassShakerInputViewModel(
         BassShakerInputSettings settings,

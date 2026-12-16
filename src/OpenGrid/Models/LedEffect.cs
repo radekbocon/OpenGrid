@@ -27,6 +27,18 @@ public static class LedEffectTypeExtensions
         LedEffectType.TcActive => "TC Active",
         _ => type.ToString(),
     };
+
+    public static string GetDescription(this LedEffectType type) => type switch
+    {
+        LedEffectType.Rpm => "Lights configured LED segments as engine speed approaches redline.",
+        LedEffectType.RpmGradient => "Fills LEDs with a gradient that tracks RPM, with optional threshold flicker.",
+        LedEffectType.PitLimiter => "Lights configured LEDs while the pit limiter is active.",
+        LedEffectType.BlueFlag => "Lights configured LEDs while a blue flag is shown.",
+        LedEffectType.YellowFlag => "Lights configured LEDs while a yellow flag is shown.",
+        LedEffectType.AbsActive => "Lights configured LEDs while ABS is intervening.",
+        LedEffectType.TcActive => "Lights configured LEDs while traction control is intervening.",
+        _ => string.Empty,
+    };
 }
 
 /// <summary>

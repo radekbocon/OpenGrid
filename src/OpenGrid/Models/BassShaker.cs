@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace OpenGrid.Models;
 
-public enum TelemetryInput
+public enum BassShakerEffectType
 {
     Abs,
     Tc,
@@ -101,7 +101,7 @@ public class BassShakerInputSettings
 {
     private List<BassShakerMapping> _mappings = [];
 
-    public TelemetryInput Input { get; set; }
+    public BassShakerEffectType Input { get; set; }
 
     public List<BassShakerMapping> Mappings
     {
@@ -146,22 +146,33 @@ public class BassShakerMapping
     public WheelSelection Wheels { get; set; } = WheelSelection.All;
 }
 
-public static class TelemetryInputExtensions
+public static class BassShakerEffectTypeExtensions
 {
-    public static string GetDisplayName(this TelemetryInput input)
-    {
-        return input switch
+    public static string GetDisplayName(this BassShakerEffectType input) =>
+        input switch
         {
-            TelemetryInput.Abs => "ABS",
-            TelemetryInput.Tc => "Traction Control",
-            TelemetryInput.WheelSpin => "Wheel Spin",
-            TelemetryInput.WheelLock => "Wheel Lock",
-            TelemetryInput.GearShift => "Gear Shift",
-            TelemetryInput.RoadVibration => "Road Vibration",
-            TelemetryInput.EngineVibration => "Engine Vibration",
+            BassShakerEffectType.Abs => "ABS",
+            BassShakerEffectType.Tc => "Traction Control",
+            BassShakerEffectType.WheelSpin => "Wheel Spin",
+            BassShakerEffectType.WheelLock => "Wheel Lock",
+            BassShakerEffectType.GearShift => "Gear Shift",
+            BassShakerEffectType.RoadVibration => "Road Vibration",
+            BassShakerEffectType.EngineVibration => "Engine Vibration",
             _ => input.ToString(),
         };
-    }
+
+    public static string GetDescription(this BassShakerEffectType input) =>
+        input switch
+        {
+            BassShakerEffectType.Abs => "Vibrates in response to ABS intervention.",
+            BassShakerEffectType.Tc => "Vibrates in response to traction-control intervention.",
+            BassShakerEffectType.WheelSpin => "Signals wheel spin on the selected wheels.",
+            BassShakerEffectType.WheelLock => "Signals wheel lock on the selected wheels.",
+            BassShakerEffectType.GearShift => "Plays a short pulse after a gear change.",
+            BassShakerEffectType.RoadVibration => "Uses suspension movement to simulate road texture.",
+            BassShakerEffectType.EngineVibration => "Produces continuous vibration based on engine RPM.",
+            _ => string.Empty,
+        };
 }
 
 public static class WheelSelectionExtensions

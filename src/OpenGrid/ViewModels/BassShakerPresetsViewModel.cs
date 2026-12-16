@@ -82,7 +82,7 @@ public class BassShakerPresetsViewModel : PresetListViewModel<BassShakerPreset>
             .Distinct()
             .ToList();
         double? frequency = settings.Frequency > 0 ? settings.Frequency : null;
-        double? durationMs = settings.Input == TelemetryInput.GearShift && settings.DurationMs > 0
+        double? durationMs = settings.Input == BassShakerEffectType.GearShift && settings.DurationMs > 0
             ? settings.DurationMs
             : null;
         var volume = GetNormalizedVolume(masterVolume) * GetNormalizedVolume(settings.Volume);
