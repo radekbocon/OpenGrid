@@ -13,7 +13,7 @@ public sealed class RoadVibrationEffect : BassShakerEffect
     private const double ReferenceSuspensionVelocity = 1.5;
 
     public RoadVibrationEffect(
-        BassShakerInputSettings settings,
+        BassShakerEffectSettings settings,
         BassShakerMapping mapping,
         double sampleRate)
         : base(settings, mapping, sampleRate)

@@ -11,6 +11,8 @@ internal sealed class BassShakerOutput : IDisposable
 {
     private const int DefaultSampleRate = 48000;
 
+    // ReSharper disable once PrivateFieldCanBeConvertedToLocalVariable
+    // Gotta keep the reference
     private readonly SDL.AudioStreamCallback _audioCallback;
     private readonly int _channelCount;
     private readonly double[] _channelSamples;
@@ -19,9 +21,8 @@ internal sealed class BassShakerOutput : IDisposable
     private float[] _buffer = [];
     private volatile BassShakerEffect[] _effects;
     private double _deviceVolume;
-    private IReadOnlyList<BassShakerInputSettings> _inputSettings;
 
-    public BassShakerOutput(string deviceId, double deviceVolume, IReadOnlyList<BassShakerInputSettings> inputs)
+    public BassShakerOutput(string deviceId, double deviceVolume, IReadOnlyList<BassShakerEffectSettings> inputs)
     {
         var deviceInstance = ResolveDeviceInstance(deviceId);
 
@@ -35,7 +36,6 @@ internal sealed class BassShakerOutput : IDisposable
         _channelSamples = new double[_channelCount];
         Volatile.Write(ref _deviceVolume, deviceVolume);
         _effects = BassShakerEffectFactory.CreateEffects(inputs, _sampleRate);
-        _inputSettings = inputs;
         _audioCallback = OnAudioCallback;
 
         var spec = new SDL.AudioSpec
@@ -45,7 +45,7 @@ internal sealed class BassShakerOutput : IDisposable
             Freq = (int)_sampleRate,
         };
 
-        _stream = SDL.OpenAudioDeviceStream(deviceInstance, ref spec, _audioCallback, IntPtr.Zero);
+        _stream = SDL.OpenAudioDeviceStream(deviceInstance, in spec, _audioCallback, IntPtr.Zero);
         if (_stream == IntPtr.Zero)
         {
             throw new InvalidOperationException($"Failed to open audio stream for '{deviceId}': {SDL.GetError()}");
@@ -60,11 +60,10 @@ internal sealed class BassShakerOutput : IDisposable
         }
     }
 
-    public void Reconfigure(double deviceVolume, IReadOnlyList<BassShakerInputSettings> inputs)
+    public void Reconfigure(double deviceVolume, IReadOnlyList<BassShakerEffectSettings> inputs)
     {
         Volatile.Write(ref _deviceVolume, deviceVolume);
         _effects = BassShakerEffectFactory.CreateEffects(inputs, _sampleRate);
-        _inputSettings = inputs;
     }
 
     public void ApplyTelemetry(TelemetryRecord telemetry)
@@ -131,7 +130,7 @@ internal sealed class BassShakerOutput : IDisposable
 
     internal static uint ResolveDeviceInstance(string deviceId)
     {
-        var deviceIds = SDL.GetAudioPlaybackDevices(out var count) ?? [];
+        var deviceIds = SDL.GetAudioPlaybackDevices(out _) ?? [];
         foreach (var id in deviceIds)
         {
             if (!SDL.IsAudioDevicePhysical(id))

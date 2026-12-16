@@ -23,32 +23,32 @@ public abstract class BassShakerEffect
     private const double SmoothingTimeConstantSeconds = 0.004;
     private const double TwoPi = Math.PI * 2;
 
-    private static readonly IReadOnlyDictionary<TelemetryInput, IReadOnlyList<BassShakerEffectCapability>>
-        ConfigurationCapabilities = new Dictionary<TelemetryInput, IReadOnlyList<BassShakerEffectCapability>>
+    private static readonly IReadOnlyDictionary<BassShakerEffectType, IReadOnlyList<BassShakerEffectCapability>>
+        ConfigurationCapabilities = new Dictionary<BassShakerEffectType, IReadOnlyList<BassShakerEffectCapability>>
         {
-            [TelemetryInput.Abs] = CreateCapabilities(
+            [BassShakerEffectType.Abs] = CreateCapabilities(
                 BassShakerEffectCapability.FixedFrequency,
                 BassShakerEffectCapability.ActivationThresholds),
-            [TelemetryInput.Tc] = CreateCapabilities(
+            [BassShakerEffectType.Tc] = CreateCapabilities(
                 BassShakerEffectCapability.FixedFrequency,
                 BassShakerEffectCapability.ActivationThresholds),
-            [TelemetryInput.WheelSpin] = CreateCapabilities(
+            [BassShakerEffectType.WheelSpin] = CreateCapabilities(
                 BassShakerEffectCapability.WheelSelection,
                 BassShakerEffectCapability.FixedFrequency,
                 BassShakerEffectCapability.ActivationThresholds),
-            [TelemetryInput.WheelLock] = CreateCapabilities(
+            [BassShakerEffectType.WheelLock] = CreateCapabilities(
                 BassShakerEffectCapability.WheelSelection,
                 BassShakerEffectCapability.FixedFrequency,
                 BassShakerEffectCapability.ActivationThresholds),
-            [TelemetryInput.GearShift] = CreateCapabilities(
+            [BassShakerEffectType.GearShift] = CreateCapabilities(
                 BassShakerEffectCapability.FixedFrequency,
                 BassShakerEffectCapability.Duration,
                 BassShakerEffectCapability.Debounce),
-            [TelemetryInput.RoadVibration] = CreateCapabilities(
+            [BassShakerEffectType.RoadVibration] = CreateCapabilities(
                 BassShakerEffectCapability.WheelSelection,
                 BassShakerEffectCapability.FixedFrequency,
                 BassShakerEffectCapability.ActivationThresholds),
-            [TelemetryInput.EngineVibration] = CreateCapabilities(
+            [BassShakerEffectType.EngineVibration] = CreateCapabilities(
                 BassShakerEffectCapability.LowPassFilter),
         };
 
@@ -65,7 +65,7 @@ public abstract class BassShakerEffect
     private double _phase;
 
     protected BassShakerEffect(
-        BassShakerInputSettings settings,
+        BassShakerEffectSettings settings,
         BassShakerMapping mapping,
         double sampleRate,
         bool useLowPassFilter = false)
@@ -84,12 +84,12 @@ public abstract class BassShakerEffect
         _smoothedFrequency = settings.Frequency;
     }
 
-    public BassShakerInputSettings Settings { get; }
+    public BassShakerEffectSettings Settings { get; }
     public BassShakerMapping Mapping { get; }
 
     protected double SampleRate { get; }
 
-    public static IReadOnlyList<BassShakerEffectCapability> GetConfigurationCapabilities(TelemetryInput input) =>
+    public static IReadOnlyList<BassShakerEffectCapability> GetConfigurationCapabilities(BassShakerEffectType input) =>
         ConfigurationCapabilities.GetValueOrDefault(input, NoConfigurationCapabilities);
 
     public void HandleTelemetry(TelemetryRecord telemetry)

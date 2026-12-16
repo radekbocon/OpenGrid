@@ -3,8 +3,6 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:avalonia="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
-    xmlns:converters="clr-namespace:OpenGrid.Converters"
-    xmlns:models="clr-namespace:OpenGrid.Models"
     xmlns:viewModels="clr-namespace:OpenGrid.ViewModels"
     x:DataType="viewModels:BassShakerConfigurationViewModel">
 
@@ -103,9 +101,23 @@
 
         <!--  Configured telemetry inputs  -->
         <StackPanel Spacing="8">
-            <ItemsControl ItemsSource="{Binding BassShakerInputs}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock
+                    VerticalAlignment="Center"
+                    Classes="Subtitle1"
+                    Text="Vibration Effects" />
+                <Button
+                    Grid.Column="1"
+                    Padding="12,4"
+                    VerticalAlignment="Center"
+                    Command="{Binding AddEffectCommand}"
+                    Content="Add Effect"
+                    Theme="{StaticResource MaterialOutlineButton}" />
+            </Grid>
+
+            <ItemsControl ItemsSource="{Binding BassShakerEffects}">
                 <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="viewModels:BassShakerInputViewModel">
+                    <DataTemplate x:DataType="viewModels:BassShakerEffectViewModel">
                         <Expander
                             Margin="2,8"
                             Background="{DynamicResource MaterialTextFieldBoxBackgroundBrush}"
@@ -446,45 +458,9 @@
             <!--  No inputs hint  -->
             <TextBlock
                 Classes="Body2"
-                IsVisible="{Binding !HasBassShakerInputs}"
+                IsVisible="{Binding !HasBassShakerEffects}"
                 Opacity="0.5"
                 Text="No vibration effects configured yet." />
         </StackPanel>
-
-        <!--  Add input  -->
-        <Grid
-            ColumnDefinitions="140,*"
-            ColumnSpacing="12"
-            RowDefinitions="Auto">
-            <TextBlock
-                Grid.Column="0"
-                VerticalAlignment="Center"
-                Classes="Subtitle1"
-                Opacity="0.6"
-                Text="Add Effect" />
-            <StackPanel
-                Grid.Column="1"
-                Orientation="Horizontal"
-                Spacing="8">
-                <ComboBox
-                    MinWidth="180"
-                    HorizontalAlignment="Left"
-                    VerticalAlignment="Center"
-                    ItemsSource="{Binding AvailableTelemetryInputs}"
-                    SelectedItem="{Binding SelectedTelemetryInput}"
-                    Theme="{StaticResource MaterialFilledComboBox}">
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate x:DataType="models:TelemetryInput">
-                            <TextBlock Text="{Binding ., Converter={x:Static converters:EnumConverters.TelemetryInputToString}}" />
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
-                <Button
-                    VerticalAlignment="Center"
-                    Command="{Binding AddBassShakerInputCommand}"
-                    Content="Add"
-                    Theme="{StaticResource MaterialOutlineButton}" />
-            </StackPanel>
-        </Grid>
     </StackPanel>
 </UserControl>

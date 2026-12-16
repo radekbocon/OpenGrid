@@ -6,7 +6,7 @@ namespace OpenGrid.Services.Sound.Effects;
 public sealed class AbsEffect : BassShakerEffect
 {
     public AbsEffect(
-        BassShakerInputSettings settings,
+        BassShakerEffectSettings settings,
         BassShakerMapping mapping,
         double sampleRate)
         : base(settings, mapping, sampleRate)

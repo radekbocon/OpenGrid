@@ -5,7 +5,7 @@ namespace OpenGrid.Converters;
 
 public static class EnumConverters
 {
-    public static readonly FuncValueConverter<TelemetryInput, string> TelemetryInputToString = new(x => x.GetDisplayName());
+    public static readonly FuncValueConverter<BassShakerEffectType, string> TelemetryInputToString = new(x => x.GetDisplayName());
 
     public static readonly FuncValueConverter<LedEffectType, string> LedEffectTypeToString = new(x => x.GetDisplayName());
 

@@ -9,7 +9,7 @@ namespace OpenGrid.Services.Sound.Effects;
 public sealed class EngineVibrationEffect : BassShakerEffect
 {
     public EngineVibrationEffect(
-        BassShakerInputSettings settings,
+        BassShakerEffectSettings settings,
         BassShakerMapping mapping,
         double sampleRate)
         : base(settings, mapping, sampleRate, useLowPassFilter: true)

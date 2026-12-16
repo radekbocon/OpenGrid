@@ -6,7 +6,7 @@ namespace OpenGrid.Services.Sound.Effects;
 public sealed class TractionControlEffect : BassShakerEffect
 {
     public TractionControlEffect(
-        BassShakerInputSettings settings,
+        BassShakerEffectSettings settings,
         BassShakerMapping mapping,
         double sampleRate)
         : base(settings, mapping, sampleRate)
